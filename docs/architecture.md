@@ -20,7 +20,7 @@ flowchart LR
 
 ## Command path
 
-A normal `pith <command> ...` invocation runs the requested child command, captures stdout and stderr, and combines them in that order. On successful commands, the runner may apply an eligible parser and then its output-size policy. Unrecognized or protected output is preserved according to the runner's pass-through rules. Execution failures bypass parsing and truncation. `pith raw` bypasses both policies for any captured result, but still returns the combined streams through Pith's stdout.
+A normal `pith <command> ...` invocation runs the requested child command, captures stdout and stderr, and combines them in that order. On successful commands, the runner may apply an eligible parser and then its output-size policy. Unrecognized output is not parser-summarized; on successful commands, it may still be middle-out truncated. Execution failures bypass parsing and truncation. `pith raw` bypasses both policies for any captured result, but still returns the combined streams through Pith's stdout.
 
 The Pi integration is different: `pith pi transform` consumes a completed result supplied as JSON. It transforms that result and does not execute the original command.
 
