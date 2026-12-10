@@ -1,6 +1,6 @@
 # Pith documentation
 
-Start with the [README](../README.md) for the product overview and manual quickstart. The [Pith wiki](https://github.com/Zkrausman/pith/wiki/Home) contains user-facing setup and operating guides.
+Use the [README](../README.md) for the project overview and manual quickstart. The [Pith wiki](https://github.com/Zkrausman/pith/wiki/Home) carries the user-facing setup and operating guides.
 
 ## User guides
 
@@ -9,11 +9,12 @@ Start with the [README](../README.md) for the product overview and manual quicks
 - [Security](https://github.com/Zkrausman/pith/wiki/Security)
 - [Contributing](https://github.com/Zkrausman/pith/wiki/Contributing)
 
-## Repository references
+## Repository guides
 
+- [Architecture](architecture.md) — current CLI, runner, parser, telemetry, integration, and dashboard flow.
 - [Release publication and failure triage](releases.md) — maintainer release procedure.
-- [Roadmap](ROADMAP.md) — project planning and current holds.
 - [Output fidelity regressions](output-fidelity-regressions.md) — parser preservation findings and regression direction.
+- [Roadmap](ROADMAP.md) — planning history; check dated status before relying on an item.
 - [Release notes](release-notes/) — versioned product changes.
-- [Technical plans](techPlans/) — design proposals; check implementation and release evidence before treating a proposal as current behavior.
+- [Technical plans](techPlans/) — design proposals, not proof of shipped behavior.
 - [Contribution guide](../CONTRIBUTING.md) — development checks and PR requirements.
