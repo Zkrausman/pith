@@ -29,14 +29,20 @@ only from a human-merged commit after applicable validation succeeds.
 
 ## Build and retained release set
 
+For [v4.1.0](release-notes/v4.1.0.md), review the [six local gates](../BENCHMARK_RESULTS.md)
+and run `python3 -B eval/report.py --check` before handoff. The receipt binds the
+local cutover candidate. Distribution binaries have their own builds, native
+smokes and signed checksum manifest. A local receipt cannot authenticate a
+downloaded package.
+
 On a release tag, the test job runs Go tests and Python publication unit tests
-before the native build matrix. DuckDB/CGo requires native compilation:
+before the native build matrix. Each package builds with CGO disabled and runs on its target platform.
 
 | Platform | Runner | Binary asset |
 | --- | --- | --- |
 | Linux amd64 | `ubuntu-latest` | `pith-linux-amd64` |
 | Windows amd64 | `windows-latest` | `pith-windows-amd64.exe` |
-| macOS arm64 | `macos-14` | `pith-darwin-arm64` |
+| macOS arm64 | `macos-15` | `pith-darwin-arm64` |
 
 All matrix builds and the `validation` aggregate must succeed before the release
 job. The release job requires **both a push event and a v-tag ref**; PR/main
@@ -151,7 +157,7 @@ not absent. A tag's existence also does not prove a release exists.
 
 | Category | Diagnose without changing release state |
 | --- | --- |
-| Build/preparation | Inspect test/native build logs, including DuckDB/CGo linking. If builds passed, distinguish artifact collection, SBOM generation, signing, or artifact-retention failures. Publication has not been reached; confirm whether any release exists rather than assuming. Do not expose signing secrets. |
+| Build/preparation | Inspect test/native build logs, including CGO-disabled compilation. If builds passed, distinguish artifact collection, SBOM generation, signing, or artifact-retention failures. Publication has not been reached; confirm whether any release exists rather than assuming. Do not expose signing secrets. |
 | Upload/service | Identify draft creation, the last attempted upload, ID lookup, API read, or public-state edit as the failed operation. Preserve HTTP/service errors and observed state: there may be no draft, an empty/partial draft, a complete draft, or a public release if the edit took effect before an error. A complete upload alone does not prove verification passed. Do not rerun or clobber. |
 | Verification | Compare the reviewed notes and retained local set with observed body, tag/state, names/count, upload states, sizes, and digests. Local validation fails before network calls; pre-publication remote mismatch stops publication. A post-publication mismatch or API failure can leave the release public; do not describe every failure as draft-only or install it as a verified success. Escalate without manual publication recovery. |
 | Installation | Treat as a separately authorized operation, not evidence that publication failed. Distinguish unsupported/missing platform assets, duplicate required assets, network/download failures, signature/checksum rejection, and filesystem replacement/rollback errors. Record the updater result and observed version; never substitute an unchecked binary or bypass signature/asset checks. |

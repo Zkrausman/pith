@@ -161,6 +161,10 @@ func TestNewPrivateTelemetrySkipsExistingPublicStorageWithoutChangingModes(t *te
 	if err := os.Mkdir(publicDir, 0755); err != nil {
 		t.Fatal(err)
 	}
+	// Do not let a restrictive process umask turn the test directory private.
+	if err := os.Chmod(publicDir, 0755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := NewPrivateTelemetry(publicDir); err == nil {
 		t.Fatal("public directory should be rejected")
 	}

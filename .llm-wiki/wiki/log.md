@@ -1,5 +1,12 @@
 # Wiki Update Log
 
+## 2026-12-22
+
+- Preserved Bash function resolution after [review](https://github.com/Zkrausman/pith/pull/500#discussion_r5011256693). The new synthetic guard brings the [six-gate workload](../../BENCHMARK_RESULTS.md) to 58 cases alongside 12 paired questions and 1,405 completed replay pairs. The release sequence is a checked squash merge, a fresh tag, verification of the published assets and a receipt-validated binary refresh.
+- Prepared the [v4.1.0 release notes](../../docs/release-notes/v4.1.0.md) for PR [#500](https://github.com/Zkrausman/pith/pull/500). Added [offline parser discovery, net prefix accounting and binary-only refresh](concepts/native-codex-recovery.md), retired two loss-making wrappers, and moved the native macOS job to `macos-15`.
+- Refreshed v4.1.0 dependencies and the configuration UI. Added a [matched RTK comparison](../../BENCHMARK_RESULTS.md#rtk-comparison) with independent exit checks, paired comprehension grading and alternating cold starts. The [native integration notes](concepts/native-codex-recovery.md) record the SQLite compatibility requirement and replay boundary.
+- Documented the v4.1.0 [native Codex execution and recovery](concepts/native-codex-recovery.md) path, its bounded local retention, private replay and separate manual cutover.
+
 ## 2026-10-07
 
 - Conservative Git/test/coverage parser fallbacks now return the captured bytes instead of unsupported success, completion, or aggregate 100% claims. Structured-looking captures stay out of line-summary extraction, including malformed JSON; Git captures without recognized human context retain machine-readable whitespace. Empty porcelain bytes remain empty and do not establish whole-worktree cleanliness. Pi attributes unchanged fallback output as passthrough before mandatory redaction. Synthetic registry, hook, and compiled native CLI regressions cover empty, whitespace, unknown, malformed JSON, nonzero status, redaction, and recognized-summary controls. Existing truncation and surface privacy policies are unchanged. Patch version: v3.0.5; no tag, release, or installation is implied.

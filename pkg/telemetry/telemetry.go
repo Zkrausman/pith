@@ -100,8 +100,9 @@ func normalizeHarness(h string) string {
 }
 
 type Telemetry struct {
-	DB      *sql.DB
-	private bool
+	DB          *sql.DB
+	private     bool
+	extraNative []NativeRow
 }
 
 // SourceCodexWrapperPrivate identifies aggregate-only records created by the
@@ -190,11 +191,19 @@ func NewTelemetry(storagePath string) (*Telemetry, error) {
 		storagePath = filepath.Join(home, ".pith")
 	}
 
-	if err := os.MkdirAll(storagePath, 0755); err != nil {
+	if err := os.MkdirAll(storagePath, 0700); err != nil {
 		return nil, err
 	}
 
 	dbPath := filepath.Join(storagePath, "pith.db")
+	// A gain query may be the first operation in a new native store.
+	if f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600); err == nil {
+		if err = f.Close(); err != nil {
+			return nil, err
+		}
+	} else if !os.IsExist(err) {
+		return nil, err
+	}
 	return NewTelemetryWithPath(dbPath)
 }
 
@@ -320,8 +329,6 @@ func (t *Telemetry) init() error {
 		command TEXT,
 		original_tokens INTEGER,
 		compressed_tokens INTEGER,
-		original_content TEXT,
-		compressed_content TEXT,
 		duration_ms INTEGER,
 		parser_used TEXT,
 		is_passthrough BOOLEAN,
@@ -397,59 +404,68 @@ func (t *Telemetry) init() error {
 	}
 
 	// Migrations for columns
-	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN original_content TEXT")
-	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN compressed_content TEXT")
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN source TEXT DEFAULT 'unknown'")
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN harness TEXT DEFAULT 'unknown'")
-	// Remove historical output retention when opening an existing telemetry store.
-	_, _ = t.DB.Exec("UPDATE executions SET original_content = '', compressed_content = '' WHERE original_content != '' OR compressed_content != ''")
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN model TEXT DEFAULT 'unknown'")
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN input_cost_per_million REAL")
-
-	// Uniqueness constraint to prevent duplication on sync
 	_, _ = t.DB.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_executions_unique ON executions(timestamp, command, duration_ms)")
-
-	// FTS5 Setup
-	_, err = t.DB.Exec(`
-	CREATE VIRTUAL TABLE IF NOT EXISTS executions_fts USING fts5(
-		command,
-		original_content,
-		compressed_content,
-		content='executions',
-		content_rowid='id'
-	);`)
-	if err != nil {
-		return fmt.Errorf("failed to create FTS5 table: %w", err)
+	if err := ensureNative(t.DB); err != nil {
+		return err
 	}
 
-	// Triggers to keep FTS5 synchronized
-	_, _ = t.DB.Exec(`
-	CREATE TRIGGER IF NOT EXISTS executions_ai AFTER INSERT ON executions BEGIN
-		INSERT INTO executions_fts(rowid, command, original_content, compressed_content)
-		VALUES (new.id, new.command, new.original_content, new.compressed_content);
-	END;`)
+	return t.migrateHistory()
+}
 
-	_, _ = t.DB.Exec(`
-	CREATE TRIGGER IF NOT EXISTS executions_ad AFTER DELETE ON executions BEGIN
-		INSERT INTO executions_fts(executions_fts, rowid, command, original_content, compressed_content)
-		VALUES ('delete', old.id, old.command, old.original_content, old.compressed_content);
-	END;`)
-
-	_, _ = t.DB.Exec(`
-	CREATE TRIGGER IF NOT EXISTS executions_au AFTER UPDATE ON executions BEGIN
-		INSERT INTO executions_fts(executions_fts, rowid, command, original_content, compressed_content)
-		VALUES ('delete', old.id, old.command, old.original_content, old.compressed_content);
-		INSERT INTO executions_fts(rowid, command, original_content, compressed_content)
-		VALUES (new.id, new.command, new.original_content, new.compressed_content);
-	END;`)
-
-	// Backfill existing records into FTS index if any
-	_, _ = t.DB.Exec(`
-	INSERT INTO executions_fts(rowid, command, original_content, compressed_content)
-	SELECT id, command, original_content, compressed_content FROM executions
-	WHERE id NOT IN (SELECT rowid FROM executions_fts);`)
-
-	return nil
+// Historical CLI discovery searches command names only. Keep the v3 JSONL
+// fields empty for wire compatibility but remove both output columns and the
+// associated full-text index, including on upgrades from older databases.
+func (t *Telemetry) migrateHistory() error {
+	tx, err := t.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DROP TRIGGER IF EXISTS executions_ai;
+        DROP TRIGGER IF EXISTS executions_ad;
+        DROP TRIGGER IF EXISTS executions_au;
+        DROP TABLE IF EXISTS executions_fts;`); err != nil {
+		return err
+	}
+	for _, column := range []string{"original_content", "compressed_content"} {
+		var n int
+		if err := tx.QueryRow("SELECT COUNT(*) FROM pragma_table_info('executions') WHERE name=?", column).Scan(&n); err != nil {
+			return err
+		}
+		if n != 0 {
+			if _, err := tx.Exec("ALTER TABLE executions DROP COLUMN " + column); err != nil {
+				return err
+			}
+		}
+	}
+	var exists int
+	if err := tx.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='command_fts'").Scan(&exists); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+        CREATE VIRTUAL TABLE IF NOT EXISTS command_fts USING fts5(command,content='executions',content_rowid='id');
+        CREATE TRIGGER IF NOT EXISTS command_ai AFTER INSERT ON executions BEGIN
+            INSERT INTO command_fts(rowid, command) VALUES (new.id, new.command);
+        END;
+        CREATE TRIGGER IF NOT EXISTS command_ad AFTER DELETE ON executions BEGIN
+            INSERT INTO command_fts(command_fts,rowid,command) VALUES ('delete',old.id,old.command);
+        END;
+        CREATE TRIGGER IF NOT EXISTS command_au AFTER UPDATE OF command ON executions BEGIN
+            INSERT INTO command_fts(command_fts,rowid,command) VALUES ('delete',old.id,old.command);
+            INSERT INTO command_fts(rowid,command) VALUES (new.id,new.command);
+        END;`); err != nil {
+		return err
+	}
+	if exists == 0 {
+		if _, err := tx.Exec("INSERT INTO command_fts(command_fts) VALUES ('rebuild')"); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (t *Telemetry) Record(rec ExecutionRecord) error {
@@ -476,9 +492,9 @@ func (t *Telemetry) Record(rec ExecutionRecord) error {
 		// telemetry. This is not an exactly-once guarantee.
 		verb = "INSERT OR IGNORE"
 	}
-	columns := "command, original_tokens, compressed_tokens, original_content, compressed_content, duration_ms, parser_used, is_passthrough, source, harness, model, input_cost_per_million, decision_reason"
-	values := "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
-	args := []interface{}{rec.Command, rec.OriginalTokens, rec.CompressedTokens, rec.OriginalContent, rec.CompressedContent, rec.DurationMs, rec.ParserUsed, rec.IsPassthrough, rec.Source, rec.Harness, rec.Model, rec.InputCostPerMillion, rec.DecisionReason}
+	columns := "command, original_tokens, compressed_tokens, duration_ms, parser_used, is_passthrough, source, harness, model, input_cost_per_million, decision_reason"
+	values := "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+	args := []interface{}{rec.Command, rec.OriginalTokens, rec.CompressedTokens, rec.DurationMs, rec.ParserUsed, rec.IsPassthrough, rec.Source, rec.Harness, rec.Model, rec.InputCostPerMillion, rec.DecisionReason}
 	if !rec.Timestamp.IsZero() {
 		columns = "timestamp, " + columns
 		values = "?, " + values
@@ -737,13 +753,13 @@ func (t *Telemetry) GetUnparsedCommands(source string) ([]struct {
 
 func (t *Telemetry) GetStats(source string) (totalOriginal, totalCompressed int, err error) {
 	whereClause := ""
-	var args []interface{}
+	accountingRows, args := t.accountingRows()
 	if source != "" && source != "all" {
 		whereClause = "WHERE source = ?"
 		args = append(args, source)
 	}
 
-	query := fmt.Sprintf(`SELECT COALESCE(SUM(original_tokens), 0), COALESCE(SUM(compressed_tokens), 0) FROM executions %s`, whereClause)
+	query := fmt.Sprintf(`SELECT COALESCE(SUM(original_tokens), 0), COALESCE(SUM(compressed_tokens), 0) FROM `+accountingRows+` %s`, whereClause)
 	err = t.DB.QueryRow(query, args...).Scan(&totalOriginal, &totalCompressed)
 	if err == sql.ErrNoRows {
 		return 0, 0, nil
@@ -758,13 +774,13 @@ func (t *Telemetry) GetStatsByCommand(source string) ([]struct {
 	Source     string
 }, error) {
 	whereClause := ""
-	var args []interface{}
+	accountingRows, args := t.accountingRows()
 	if source != "" && source != "all" {
 		whereClause = "WHERE source = ?"
 		args = append(args, source)
 	}
 
-	query := fmt.Sprintf(`SELECT command, SUM(original_tokens), SUM(compressed_tokens), MAX(source) FROM executions %s GROUP BY command ORDER BY SUM(original_tokens) DESC`, whereClause)
+	query := fmt.Sprintf(`SELECT command, SUM(original_tokens), SUM(compressed_tokens), MAX(source) FROM `+accountingRows+` %s GROUP BY command ORDER BY SUM(original_tokens) DESC`, whereClause)
 
 	rows, err := t.DB.Query(query, args...)
 	if err != nil {
@@ -796,6 +812,7 @@ func (t *Telemetry) GetStatsByCommand(source string) ([]struct {
 }
 
 func (t *Telemetry) GetSavingsByModel() ([]ModelSavings, error) {
+	accountingRows, args := t.accountingRows()
 	query := `SELECT COALESCE(NULLIF(model, ''), 'unknown'),
 		COALESCE(SUM(original_tokens), 0), COALESCE(SUM(compressed_tokens), 0),
 		COALESCE(SUM(CASE WHEN input_cost_per_million IS NOT NULL
@@ -803,9 +820,9 @@ func (t *Telemetry) GetSavingsByModel() ([]ModelSavings, error) {
 		COALESCE(SUM(CASE WHEN input_cost_per_million IS NULL
 			THEN original_tokens - compressed_tokens ELSE 0 END), 0),
 		CASE WHEN COUNT(DISTINCT input_cost_per_million) = 1 THEN MIN(input_cost_per_million) END
-		FROM executions GROUP BY COALESCE(NULLIF(model, ''), 'unknown')
+		FROM ` + accountingRows + ` GROUP BY COALESCE(NULLIF(model, ''), 'unknown')
 		ORDER BY SUM(original_tokens) DESC`
-	rows, err := t.DB.Query(query)
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -833,6 +850,9 @@ func (t *Telemetry) ResetAll() error {
 	if _, err := tx.Exec("DELETE FROM codex_wrapper_observations"); err != nil {
 		return err
 	}
+	if _, err := tx.Exec("DELETE FROM native_totals"); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -846,6 +866,9 @@ func (t *Telemetry) ResetPassthrough() error {
 		return err
 	}
 	if _, err := tx.Exec("DELETE FROM codex_wrapper_observations"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("DELETE FROM native_totals WHERE decision_reason!='reduced'"); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -891,8 +914,9 @@ func (t *Telemetry) GetRecentExecutions(limit int, source string) ([]ExecutionRe
 }
 
 func (t *Telemetry) GetHarnesses() ([]string, error) {
-	query := `SELECT DISTINCT COALESCE(harness,'unknown') FROM executions WHERE COALESCE(harness,'unknown') != 'unknown' AND COALESCE(harness,'unknown') != '' ORDER BY COALESCE(harness,'unknown') ASC`
-	rows, err := t.DB.Query(query)
+	accountingRows, args := t.accountingRows()
+	query := `SELECT DISTINCT COALESCE(harness,'unknown') FROM ` + accountingRows + ` WHERE COALESCE(harness,'unknown') != 'unknown' AND COALESCE(harness,'unknown') != '' ORDER BY COALESCE(harness,'unknown') ASC`
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -913,8 +937,9 @@ func (t *Telemetry) GetStatsByHarness() ([]struct {
 	Original   int
 	Compressed int
 }, error) {
-	query := `SELECT COALESCE(harness,'unknown') as harness, COALESCE(SUM(original_tokens),0), COALESCE(SUM(compressed_tokens),0) FROM executions GROUP BY harness ORDER BY SUM(original_tokens) DESC`
-	rows, err := t.DB.Query(query)
+	accountingRows, args := t.accountingRows()
+	query := `SELECT COALESCE(harness,'unknown') as harness, COALESCE(SUM(original_tokens),0), COALESCE(SUM(compressed_tokens),0) FROM ` + accountingRows + ` GROUP BY harness ORDER BY SUM(original_tokens) DESC`
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -942,8 +967,9 @@ func (t *Telemetry) GetStatsByHarness() ([]struct {
 }
 
 func (t *Telemetry) GetSources() ([]string, error) {
-	query := `SELECT DISTINCT source FROM executions WHERE source != 'unknown' AND source != '' ORDER BY source ASC`
-	rows, err := t.DB.Query(query)
+	accountingRows, args := t.accountingRows()
+	query := `SELECT DISTINCT source FROM ` + accountingRows + ` WHERE source != 'unknown' AND source != '' ORDER BY source ASC`
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -963,7 +989,7 @@ func (t *Telemetry) GetSources() ([]string, error) {
 
 func (t *Telemetry) GetExecutionDetails(id int64) (*ExecutionRecord, error) {
 	query := `
-	SELECT id, timestamp, command, original_tokens, compressed_tokens, COALESCE(original_content,''), COALESCE(compressed_content,''), duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
+	SELECT id, timestamp, command, original_tokens, compressed_tokens, '', '', duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
 	FROM executions
 	WHERE id = ?`
 
@@ -992,7 +1018,7 @@ func (t *Telemetry) SearchExecutions(queryStr string, source string, limit int) 
 		}
 	}
 
-	whereClause := "WHERE executions.id IN (SELECT rowid FROM executions_fts WHERE executions_fts MATCH ?)"
+	whereClause := "WHERE executions.id IN (SELECT rowid FROM command_fts WHERE command_fts MATCH ?)"
 	args := []interface{}{ftsQuery}
 
 	if source != "" && source != "all" {
@@ -1011,8 +1037,8 @@ func (t *Telemetry) SearchExecutions(queryStr string, source string, limit int) 
 	rows, err := t.DB.Query(sqlQuery, args...)
 	if err != nil {
 		// Fallback to traditional LIKE search if FTS syntax error
-		fallbackClause := "WHERE (command LIKE ? OR original_content LIKE ? OR compressed_content LIKE ?)"
-		fallbackArgs := []interface{}{"%" + queryStr + "%", "%" + queryStr + "%", "%" + queryStr + "%"}
+		fallbackClause := "WHERE command LIKE ?"
+		fallbackArgs := []interface{}{"%" + queryStr + "%"}
 		if source != "" && source != "all" {
 			fallbackClause += " AND source = ?"
 			fallbackArgs = append(fallbackArgs, source)
@@ -1051,7 +1077,7 @@ func (t *Telemetry) SearchExecutions(queryStr string, source string, limit int) 
 
 func (t *Telemetry) ExportJSONL(w io.Writer) error {
 	query := `
-	SELECT id, timestamp, command, original_tokens, compressed_tokens, COALESCE(original_content,''), COALESCE(compressed_content,''), duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
+	SELECT id, timestamp, command, original_tokens, compressed_tokens, '', '', duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
 	FROM executions
 	WHERE COALESCE(source, 'unknown') != ?
 	ORDER BY id ASC`
@@ -1087,8 +1113,8 @@ func (t *Telemetry) ImportJSONL(r io.Reader) error {
 
 	decoder := json.NewDecoder(r)
 	query := `
-	INSERT OR IGNORE INTO executions (timestamp, command, original_tokens, compressed_tokens, original_content, compressed_content, duration_ms, parser_used, is_passthrough, source, harness, model, input_cost_per_million, decision_reason)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	INSERT OR IGNORE INTO executions (timestamp, command, original_tokens, compressed_tokens, duration_ms, parser_used, is_passthrough, source, harness, model, input_cost_per_million, decision_reason)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	stmt, err := tx.Prepare(query)
 	if err != nil {
@@ -1129,7 +1155,7 @@ func (t *Telemetry) ImportJSONL(r io.Reader) error {
 		if strings.TrimSpace(rec.Model) == "" {
 			rec.Model = "unknown"
 		}
-		_, err = stmt.Exec(tVal, rec.Command, rec.OriginalTokens, rec.CompressedTokens, rec.OriginalContent, rec.CompressedContent, rec.DurationMs, rec.ParserUsed, rec.IsPassthrough, rec.Source, rec.Harness, rec.Model, rec.InputCostPerMillion, rec.DecisionReason)
+		_, err = stmt.Exec(tVal, rec.Command, rec.OriginalTokens, rec.CompressedTokens, rec.DurationMs, rec.ParserUsed, rec.IsPassthrough, rec.Source, rec.Harness, rec.Model, rec.InputCostPerMillion, rec.DecisionReason)
 		if err != nil {
 			return err
 		}
@@ -1140,7 +1166,7 @@ func (t *Telemetry) ImportJSONL(r io.Reader) error {
 
 func (t *Telemetry) ExportJSONLSince(w io.Writer, sinceID int64) error {
 	query := `
-	SELECT id, timestamp, command, original_tokens, compressed_tokens, COALESCE(original_content,''), COALESCE(compressed_content,''), duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
+	SELECT id, timestamp, command, original_tokens, compressed_tokens, '', '', duration_ms, COALESCE(parser_used,''), COALESCE(is_passthrough,0), COALESCE(source,'unknown'), COALESCE(harness,'unknown'), COALESCE(model,'unknown'), input_cost_per_million, COALESCE(decision_reason,'unknown')
 	FROM executions
 	WHERE id > ? AND COALESCE(source, 'unknown') != ?
 	ORDER BY id ASC`

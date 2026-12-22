@@ -6,7 +6,7 @@ The `anomaly` package provides logic for detecting behavioral and economic anoma
 
 ```mermaid
 graph TD
-    AuditID[pkg/anomaly/anomaly.go:AuditOverseerLogs] --> DuckDBID[DuckDB: read_json_auto]
+    AuditID[pkg/anomaly/anomaly.go:AuditOverseerLogs] --> Stream[Go JSONL decoder]
     AuditID --> HeuristicsID[Heuristic Engine]
     
     HeuristicsID --> LazyID[Lazy Marker Check]

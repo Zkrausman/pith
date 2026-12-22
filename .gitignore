@@ -31,3 +31,9 @@ docs/logs/
 /.llm-wiki/meta/
 *.exe
 *.exe.old.*
+
+# Native binary and local evaluation dependencies
+/pith
+/eval/node_modules/
+/eval/.venv/
+__pycache__/

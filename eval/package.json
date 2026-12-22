@@ -1,0 +1,17 @@
+{
+  "name": "pith-eval",
+  "version": "4.1.0",
+  "private": true,
+  "scripts": {
+    "eval:fast": "python3 -B suite.py fast",
+    "eval:rtk": "python3 -B suite.py rtk",
+    "eval:llm": "python3 -B suite.py llm",
+    "eval:latency": "python3 -B latency.py",
+    "eval:race": "python3 -B race.py",
+    "eval:report": "python3 -B report.py"
+  },
+  "devDependencies": {
+    "acorn": "8.19.2",
+    "promptfoo": "0.128.0"
+  }
+}

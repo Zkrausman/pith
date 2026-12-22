@@ -49,7 +49,7 @@ func TestOptimizeHookTelemetryDisabledDoesNotModifyExistingDatabase(t *testing.T
 	}
 	// Simulate a pre-reason database. Opening it would both migrate the schema
 	// and scrub these legacy contents, even without Record.
-	if _, err := tel.DB.Exec("ALTER TABLE executions DROP COLUMN decision_reason"); err != nil {
+	if _, err := tel.DB.Exec("ALTER TABLE executions DROP COLUMN decision_reason; ALTER TABLE executions ADD COLUMN original_content TEXT; ALTER TABLE executions ADD COLUMN compressed_content TEXT"); err != nil {
 		tel.Close()
 		t.Fatal(err)
 	}

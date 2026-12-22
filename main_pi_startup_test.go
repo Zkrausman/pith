@@ -22,6 +22,11 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	config.TheBrainBase = base
+	// A developer may already have native counters in the environment. Keep
+	// CLI reports independent of those counters, even with a legacy test store.
+	if err := os.Setenv("PITH_STORAGE_PATH", filepath.Join(base, "native")); err != nil {
+		panic(err)
+	}
 	code := m.Run()
 	os.RemoveAll(base)
 	os.Exit(code)

@@ -40,12 +40,12 @@ func TestDecisionReasonBoundaries(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Inspect SQL directly: API read normalization must not hide an invalid write.
-			var reason, original, compressed, command string
-			if err := tel.DB.QueryRow("SELECT decision_reason, original_content, compressed_content, command FROM executions").Scan(&reason, &original, &compressed, &command); err != nil {
+			var reason, command string
+			if err := tel.DB.QueryRow("SELECT decision_reason, command FROM executions").Scan(&reason, &command); err != nil {
 				t.Fatal(err)
 			}
-			if reason != string(tc.want) || original != "" || compressed != "" || command != "fixture --token=[REDACTED]" {
-				t.Fatalf("stored = %q %q %q %q", reason, original, compressed, command)
+			if reason != string(tc.want) || command != "fixture --token=[REDACTED]" {
+				t.Fatalf("stored = %q %q", reason, command)
 			}
 			recent, err := tel.GetRecentExecutions(10, "")
 			if err != nil || len(recent) != 1 || recent[0].DecisionReason != tc.want {
@@ -57,7 +57,7 @@ func TestDecisionReasonBoundaries(t *testing.T) {
 			}
 			for _, fallback := range []bool{false, true} {
 				if fallback { // Force the existing LIKE fallback without depending on FTS token syntax.
-					if _, err := tel.DB.Exec("DROP TABLE executions_fts"); err != nil {
+					if _, err := tel.DB.Exec("DROP TABLE command_fts"); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -87,7 +87,7 @@ func TestDecisionReasonJSONLRoundTrip(t *testing.T) {
 	if err := tel.DB.QueryRow("SELECT COUNT(*) FROM executions WHERE decision_reason NOT IN ('transformed','protected_passthrough','unsupported_parser','rejected_non_reduction','unknown')").Scan(&invalid); err != nil {
 		t.Fatal(err)
 	}
-	if err := tel.DB.QueryRow("SELECT COUNT(*) FROM executions WHERE original_content != '' OR compressed_content != ''").Scan(&content); err != nil {
+	if err := tel.DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('executions') WHERE name IN ('original_content','compressed_content')").Scan(&content); err != nil {
 		t.Fatal(err)
 	}
 	if invalid != 0 || content != 0 {
@@ -197,6 +197,9 @@ func TestDecisionReasonLegacyMigration(t *testing.T) {
 
 func TestDecisionReasonLegacyReadAndExportNormalization(t *testing.T) {
 	tel := decisionTestStore(t)
+	if _, err := tel.DB.Exec("ALTER TABLE executions ADD COLUMN original_content TEXT; ALTER TABLE executions ADD COLUMN compressed_content TEXT"); err != nil {
+		t.Fatal(err)
+	}
 	for i, reason := range []string{"transformed", "arbitrary synthetic text"} {
 		if err := tel.Record(ExecutionRecord{Command: fmt.Sprintf("fixture-%d", i)}); err != nil {
 			t.Fatal(err)

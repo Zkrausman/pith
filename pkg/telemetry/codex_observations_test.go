@@ -193,7 +193,7 @@ func TestCodexObservationsRequirePrivateStoreAndStayOutOfExportImportFTSAndDetai
 		})
 	}
 	var ftsCount int
-	if err := tel.DB.QueryRow("SELECT COUNT(*) FROM executions_fts WHERE command MATCH 'compound'").Scan(&ftsCount); err != nil || ftsCount != 0 {
+	if err := tel.DB.QueryRow("SELECT COUNT(*) FROM command_fts WHERE command MATCH 'compound'").Scan(&ftsCount); err != nil || ftsCount != 0 {
 		t.Fatalf("observations reached FTS: count=%d err=%v", ftsCount, err)
 	}
 	details, err := tel.GetDiscoveryDetails("other/compound", "", 10)

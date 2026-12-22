@@ -150,6 +150,12 @@ func loadConfig(legacyFallback bool) (*Config, error) {
 }
 
 func (c *Config) Save() error {
+	return c.save(false)
+}
+
+// Only an explicit user save may provision a missing configuration directory.
+// Background update checks retain their existing write behavior.
+func (c *Config) save(createDir bool) error {
 	path, err := GetConfigPath()
 	if err != nil {
 		return err
@@ -158,5 +164,10 @@ func (c *Config) Save() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	if createDir {
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(path, data, 0600)
 }
