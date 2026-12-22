@@ -30,7 +30,7 @@ only from a human-merged commit after applicable validation succeeds.
 ## Build and retained release set
 
 On a release tag, the test job runs Go tests and Python publication unit tests
-before the native build matrix. DuckDB/CGo requires native compilation:
+before the native build matrix. Each package builds with CGO disabled and runs on its target platform.
 
 | Platform | Runner | Binary asset |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ not absent. A tag's existence also does not prove a release exists.
 
 | Category | Diagnose without changing release state |
 | --- | --- |
-| Build/preparation | Inspect test/native build logs, including DuckDB/CGo linking. If builds passed, distinguish artifact collection, SBOM generation, signing, or artifact-retention failures. Publication has not been reached; confirm whether any release exists rather than assuming. Do not expose signing secrets. |
+| Build/preparation | Inspect test/native build logs, including CGO-disabled compilation. If builds passed, distinguish artifact collection, SBOM generation, signing, or artifact-retention failures. Publication has not been reached; confirm whether any release exists rather than assuming. Do not expose signing secrets. |
 | Upload/service | Identify draft creation, the last attempted upload, ID lookup, API read, or public-state edit as the failed operation. Preserve HTTP/service errors and observed state: there may be no draft, an empty/partial draft, a complete draft, or a public release if the edit took effect before an error. A complete upload alone does not prove verification passed. Do not rerun or clobber. |
 | Verification | Compare the reviewed notes and retained local set with observed body, tag/state, names/count, upload states, sizes, and digests. Local validation fails before network calls; pre-publication remote mismatch stops publication. A post-publication mismatch or API failure can leave the release public; do not describe every failure as draft-only or install it as a verified success. Escalate without manual publication recovery. |
 | Installation | Treat as a separately authorized operation, not evidence that publication failed. Distinguish unsupported/missing platform assets, duplicate required assets, network/download failures, signature/checksum rejection, and filesystem replacement/rollback errors. Record the updater result and observed version; never substitute an unchecked binary or bypass signature/asset checks. |

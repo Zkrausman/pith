@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0] - 2026-12-22
+
+### Added
+- Add `pith hook codex`, `pith rewrite` and `pith exec`. The native hook parses Bash and wraps eligible commands in foreground chains. The executor rechecks the expanded argument list.
+- Summarize common test, lint, search, source, lockfile and Git output. Store exact combined recovery bytes in a private, bounded ring before displaying any shortened answer.
+- Add three-arm Promptfoo measurements, paired Codex comprehension tests, a local aggregate replay and a manual, backup-first Codex migration.
+
+### Changed
+- Replace the managed Python PreToolUse adapter with a Go handler. The separate explicit capture example remains available.
+- Record native executions as local aggregate counters. Remove historical output columns and output full-text indexing while retaining legacy command search.
+- Stream local anomaly records with the Go JSON decoder. Distribution builds no longer require CGo or DuckDB.
+
 ## [4.0.0] - 2026-10-29
 
 ### Changed

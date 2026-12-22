@@ -31,7 +31,6 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	sourceBinary := fakeExecutable(t, filepath.Join(root, "build tree", "pith"), []byte("fake-pith-binary"))
-	adapter := []byte("#!/usr/bin/env python3\n# exact embedded test fixture\n")
 	oldBinary := []byte("previous installed pith")
 	oldAdapter := []byte("previous adapter")
 	if err := os.MkdirAll(filepath.Join(home, ".pith", "bin"), 0700); err != nil {
@@ -61,7 +60,7 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := setupCodexPreToolUseHook(home, sourceBinary, adapter)
+	result, err := setupCodexPreToolUseHook(home, sourceBinary)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,25 +70,24 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 	if got, err := os.ReadFile(result.BinaryPath); err != nil || !bytes.Equal(got, []byte("fake-pith-binary")) {
 		t.Fatalf("installed binary = %q, err=%v", got, err)
 	}
-	if got, err := os.ReadFile(result.AdapterPath); err != nil || !bytes.Equal(got, adapter) {
+	if got, err := os.ReadFile(result.AdapterPath); err != nil || !bytes.Equal(got, oldAdapter) {
 		t.Fatalf("installed adapter = %q, err=%v", got, err)
 	}
 	if info, err := os.Stat(result.BinaryPath); err != nil || info.Mode().Perm() != 0755 {
 		t.Fatalf("installed Pith mode = %v, err=%v", info, err)
 	}
-	if info, err := os.Stat(result.AdapterPath); err != nil || info.Mode().Perm() != 0644 {
+	if info, err := os.Stat(result.AdapterPath); err != nil || info.Mode().Perm() != 0600 {
 		t.Fatalf("installed adapter mode = %v, err=%v", info, err)
 	}
 	if strings.Contains(string(mustRead(t, settingsPath)), sourceBinary) {
 		t.Fatal("hook command leaked the private source executable path")
 	}
-	if len(result.Backups) != 3 {
-		t.Fatalf("backup paths = %v, want backups for existing binary, adapter, and hooks.json", result.Backups)
+	if len(result.Backups) != 2 {
+		t.Fatalf("backup paths = %v, want backups for existing binary and hooks.json", result.Backups)
 	}
 	wantBackups := map[string][]byte{
-		result.BinaryPath:  oldBinary,
-		result.AdapterPath: oldAdapter,
-		settingsPath:       original,
+		result.BinaryPath: oldBinary,
+		settingsPath:      original,
 	}
 	for _, backup := range result.Backups {
 		var originalPath string
@@ -146,7 +144,7 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 		t.Fatalf("Pith handlers = %d, want one", len(pithHandlers))
 	}
 	pithHandler := pithHandlers[0].(map[string]any)
-	wantCommand := quotePOSIX(filepath.Join(string(os.PathSeparator), "usr", "bin", "python3")) + " -I -S " + quotePOSIX(result.AdapterPath) + " --pith-binary " + quotePOSIX(result.BinaryPath)
+	wantCommand := quotePOSIX(result.BinaryPath) + " hook codex"
 	if pithHandler["command"] != wantCommand {
 		t.Fatalf("hook command = %q, want %q", pithHandler["command"], wantCommand)
 	}
@@ -156,12 +154,12 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 	if _, exists := pithHandler["trusted"]; exists {
 		t.Fatal("installer must not set trust metadata")
 	}
-	if !strings.Contains(wantCommand, " --pith-binary '") || strings.Contains(wantCommand, sourceBinary) {
+	if !strings.HasSuffix(wantCommand, " hook codex") || strings.Contains(wantCommand, sourceBinary) {
 		t.Fatalf("unexpected adapter CLI command: %q", wantCommand)
 	}
 
 	firstSettings := append([]byte(nil), installedSettings...)
-	second, err := setupCodexPreToolUseHook(home, sourceBinary, adapter)
+	second, err := setupCodexPreToolUseHook(home, sourceBinary)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,28 +188,19 @@ func TestCodexHookInstallPreservesConfigAndIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestCodexHookInstallUsesAbsoluteInterpreterFromRuntimePATH(t *testing.T) {
+func TestCodexHookInstallWithoutInterpreter(t *testing.T) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	pythonDir := filepath.Join(root, "runtime path with 'quotes")
-	pythonPath := fakeExecutable(t, filepath.Join(pythonDir, "python3"), []byte("fake python executable"))
-	t.Setenv("PATH", pythonDir)
-	resolvedPython, err := findCodexHookPython()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !filepath.IsAbs(resolvedPython) || resolvedPython != pythonPath {
-		t.Fatalf("resolved Python path = %q, want absolute runtime PATH entry %q", resolvedPython, pythonPath)
-	}
+	t.Setenv("PATH", t.TempDir())
 	source := fakeExecutable(t, filepath.Join(root, "source", "pith"), []byte("fake pith"))
 	settings := filepath.Join(home, ".codex", "hooks.json")
 	if err := os.WriteFile(settings, []byte(`{"hooks":{}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := setupCodexPreToolUseHookWithPython(home, source, resolvedPython, []byte("adapter"))
+	result, err := setupCodexPreToolUseHook(home, source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,17 +211,17 @@ func TestCodexHookInstallUsesAbsoluteInterpreterFromRuntimePATH(t *testing.T) {
 	hooks := config["hooks"].(map[string]any)
 	groups := hooks["PreToolUse"].([]any)
 	handler := groups[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
-	wantCommand := quotePOSIX(resolvedPython) + " -I -S " + quotePOSIX(result.AdapterPath) + " --pith-binary " + quotePOSIX(result.BinaryPath)
+	wantCommand := quotePOSIX(result.BinaryPath) + " hook codex"
 	if handler["command"] != wantCommand {
-		t.Fatalf("installed command = %q, want runtime PATH interpreter %q", handler["command"], wantCommand)
+		t.Fatalf("installed command = %q, want native hook %q", handler["command"], wantCommand)
 	}
 }
 
-func TestCodexHookInstallPreservesManagedHandlerFieldsOnInterpreterChange(t *testing.T) {
+func TestCodexHookInstallPreservesManagedHandlerFieldsOnUpgrade(t *testing.T) {
 	adapterPath := "/home/test/.pith/hooks/codex/pre_tool_use_pith.py"
 	binaryPath := "/home/test/.pith/bin/pith"
 	oldCommand := quotePOSIX("python3") + " -I -S " + quotePOSIX(adapterPath) + " --pith-binary " + quotePOSIX(binaryPath)
-	newCommand := quotePOSIX("/new/python3") + " -I -S " + quotePOSIX(adapterPath) + " --pith-binary " + quotePOSIX(binaryPath)
+	newCommand := quotePOSIX(binaryPath) + " hook codex"
 	root := map[string]json.RawMessage{
 		"hooks": json.RawMessage(`{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":` + mustJSONString(t, oldCommand) + `,"statusMessage":` + mustJSONString(t, codexHookStatusMessage) + `,"timeout":29,"custom":{"keep":[1,{"value":"yes"}]}}]}]}`),
 	}
@@ -309,7 +298,7 @@ func TestCodexHookInstallRejectsMalformedConfigWithoutOverwrite(t *testing.T) {
 				t.Fatal(err)
 			}
 			source := fakeExecutable(t, filepath.Join(root, "source", "pith"), []byte("fake"))
-			_, err := setupCodexPreToolUseHook(home, source, []byte("adapter"))
+			_, err := setupCodexPreToolUseHook(home, source)
 			if err == nil {
 				t.Fatal("malformed config unexpectedly accepted")
 			}
@@ -345,7 +334,7 @@ func TestCodexHookInstallRefusesExistingLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := fakeExecutable(t, filepath.Join(root, "source", "pith"), []byte("fake"))
-	if _, err := setupCodexPreToolUseHook(home, source, []byte("adapter")); err == nil || !strings.Contains(err.Error(), "stale lock") {
+	if _, err := setupCodexPreToolUseHook(home, source); err == nil || !strings.Contains(err.Error(), "stale lock") {
 		t.Fatalf("existing lock result = %v, want lock refusal", err)
 	}
 	if got := mustRead(t, settings); !bytes.Equal(got, original) {
@@ -452,7 +441,7 @@ func TestCodexHookInstallRejectsSymlinkedHooksFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	source := fakeExecutable(t, filepath.Join(root, "source", "pith"), []byte("fake"))
-	if _, err := setupCodexPreToolUseHook(home, source, []byte("adapter")); err == nil {
+	if _, err := setupCodexPreToolUseHook(home, source); err == nil {
 		t.Fatal("symlinked Codex hooks file unexpectedly accepted")
 	}
 	if got := mustRead(t, external); !bytes.Equal(got, original) {
@@ -470,13 +459,13 @@ func TestCodexHookInstallRefusesNonExecutablePithInput(t *testing.T) {
 	if err := os.WriteFile(source, []byte("not executable"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := setupCodexPreToolUseHook(home, source, []byte("adapter")); err == nil {
+	if _, err := setupCodexPreToolUseHook(home, source); err == nil {
 		t.Fatal("non-executable Pith input unexpectedly accepted")
 	}
 }
 
 func TestCodexHookInstallRejectsRelativeInputPaths(t *testing.T) {
-	if _, err := setupCodexPreToolUseHook(t.TempDir(), "pith", []byte("adapter")); err == nil {
+	if _, err := setupCodexPreToolUseHook(t.TempDir(), "pith"); err == nil {
 		t.Fatal("relative executable paths unexpectedly accepted")
 	}
 }
@@ -491,21 +480,11 @@ func TestCodexConfigReadRejectsMalformedJSON(t *testing.T) {
 	}
 }
 
-func TestCodexHookInstallRejectsEmptyAdapter(t *testing.T) {
-	root := t.TempDir()
-	home := filepath.Join(root, "home")
-	source := fakeExecutable(t, filepath.Join(root, "source", "pith"), []byte("fake"))
-	_, err := setupCodexPreToolUseHook(home, source, nil)
-	if err == nil || !strings.Contains(err.Error(), "Codex adapter is empty") {
-		t.Fatalf("empty adapter error = %v", err)
-	}
-}
-
 func TestSetupCodexHookRefusesGoTestExecutable(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Codex hook command uses a POSIX shell on supported installer platforms")
 	}
-	if _, err := SetupCodexPreToolUseHook([]byte("fixture adapter")); err == nil || !strings.Contains(err.Error(), "Go test executable") {
+	if _, err := SetupCodexPreToolUseHook(); err == nil || !strings.Contains(err.Error(), "Go test executable") {
 		t.Fatalf("test executable install result = %v, want refusal before filesystem changes", err)
 	}
 }

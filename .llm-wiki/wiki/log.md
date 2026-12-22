@@ -1,5 +1,9 @@
 # Wiki Update Log
 
+## 2026-12-22
+
+- Documented the v4.1.0 [native Codex execution and recovery](concepts/native-codex-recovery.md) path, its bounded local retention, private replay and separate manual cutover.
+
 ## 2026-10-07
 
 - Conservative Git/test/coverage parser fallbacks now return the captured bytes instead of unsupported success, completion, or aggregate 100% claims. Structured-looking captures stay out of line-summary extraction, including malformed JSON; Git captures without recognized human context retain machine-readable whitespace. Empty porcelain bytes remain empty and do not establish whole-worktree cleanliness. Pi attributes unchanged fallback output as passthrough before mandatory redaction. Synthetic registry, hook, and compiled native CLI regressions cover empty, whitespace, unknown, malformed JSON, nonzero status, redaction, and recognized-summary controls. Existing truncation and surface privacy policies are unchanged. Patch version: v3.0.5; no tag, release, or installation is implied.

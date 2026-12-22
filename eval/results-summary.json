@@ -1,0 +1,1568 @@
+{
+  "busy_latency": {
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "logical_cpus": 8,
+    "n": 500,
+    "p100_ms": 8.1322,
+    "p50_ms": 4.1392,
+    "p95_ms": 6.5746,
+    "p99_ms": 7.7796
+  },
+  "fast": {
+    "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
+    "assertions": 162,
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "cases": {
+      "branch": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "browser-fail": {
+        "counts": {
+          "legacy": {
+            "bytes": 2740,
+            "commandTokens": 73,
+            "exit": 1,
+            "outputTokens": 950,
+            "tokens": 1023
+          },
+          "raw": {
+            "bytes": 2740,
+            "commandTokens": 9,
+            "exit": 1,
+            "outputTokens": 950,
+            "tokens": 959
+          },
+          "v4": {
+            "bytes": 451,
+            "commandTokens": 22,
+            "exit": 1,
+            "outputTokens": 149,
+            "tokens": 171
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "browser-pass": {
+        "counts": {
+          "legacy": {
+            "bytes": 2531,
+            "commandTokens": 66,
+            "exit": 0,
+            "outputTokens": 898,
+            "tokens": 964
+          },
+          "raw": {
+            "bytes": 2531,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 898,
+            "tokens": 901
+          },
+          "v4": {
+            "bytes": 181,
+            "commandTokens": 15,
+            "exit": 0,
+            "outputTokens": 73,
+            "tokens": 88
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "bundle": {
+        "counts": {
+          "legacy": {
+            "bytes": 1100051,
+            "commandTokens": 57,
+            "exit": 0,
+            "outputTokens": 751051,
+            "tokens": 751108
+          },
+          "raw": {
+            "bytes": 1100051,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 751051,
+            "tokens": 751054
+          },
+          "v4": {
+            "bytes": 352,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 181,
+            "tokens": 197
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "catalog": {
+        "counts": {
+          "legacy": {
+            "bytes": 25797,
+            "commandTokens": 73,
+            "exit": 0,
+            "outputTokens": 7495,
+            "tokens": 7568
+          },
+          "raw": {
+            "bytes": 25797,
+            "commandTokens": 19,
+            "exit": 0,
+            "outputTokens": 7495,
+            "tokens": 7514
+          },
+          "v4": {
+            "bytes": 4074,
+            "commandTokens": 32,
+            "exit": 0,
+            "outputTokens": 1232,
+            "tokens": 1264
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "chain-env": {
+        "counts": {
+          "legacy": {
+            "bytes": 68522,
+            "commandTokens": 25,
+            "exit": 0,
+            "outputTokens": 25365,
+            "tokens": 25390
+          },
+          "raw": {
+            "bytes": 68522,
+            "commandTokens": 25,
+            "exit": 0,
+            "outputTokens": 25365,
+            "tokens": 25390
+          },
+          "v4": {
+            "bytes": 433,
+            "commandTokens": 53,
+            "exit": 0,
+            "outputTokens": 192,
+            "tokens": 245
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-grep": {
+        "counts": {
+          "legacy": {
+            "bytes": 68275,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 25248,
+            "tokens": 25264
+          },
+          "raw": {
+            "bytes": 68275,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 25248,
+            "tokens": 25264
+          },
+          "v4": {
+            "bytes": 187,
+            "commandTokens": 43,
+            "exit": 0,
+            "outputTokens": 76,
+            "tokens": 119
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-or": {
+        "counts": {
+          "legacy": {
+            "bytes": 68240,
+            "commandTokens": 14,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25254
+          },
+          "raw": {
+            "bytes": 68240,
+            "commandTokens": 14,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25254
+          },
+          "v4": {
+            "bytes": 150,
+            "commandTokens": 28,
+            "exit": 0,
+            "outputTokens": 67,
+            "tokens": 95
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-pipe": {
+        "counts": {
+          "legacy": {
+            "bytes": 4,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 2,
+            "tokens": 13
+          },
+          "raw": {
+            "bytes": 4,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 2,
+            "tokens": 13
+          },
+          "v4": {
+            "bytes": 4,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 2,
+            "tokens": 13
+          }
+        },
+        "eligible": false,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": false
+      },
+      "chain-quoted": {
+        "counts": {
+          "legacy": {
+            "bytes": 67882,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 13735,
+            "tokens": 13747
+          },
+          "raw": {
+            "bytes": 67882,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 13735,
+            "tokens": 13747
+          },
+          "v4": {
+            "bytes": 13087,
+            "commandTokens": 39,
+            "exit": 0,
+            "outputTokens": 3516,
+            "tokens": 3555
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-read": {
+        "counts": {
+          "legacy": {
+            "bytes": 415162,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 126987,
+            "tokens": 126995
+          },
+          "raw": {
+            "bytes": 415162,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 126987,
+            "tokens": 126995
+          },
+          "v4": {
+            "bytes": 8204,
+            "commandTokens": 35,
+            "exit": 0,
+            "outputTokens": 1868,
+            "tokens": 1903
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-redirect": {
+        "counts": {
+          "legacy": {
+            "bytes": 74011,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 26346,
+            "tokens": 26358
+          },
+          "raw": {
+            "bytes": 74011,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 26346,
+            "tokens": 26358
+          },
+          "v4": {
+            "bytes": 5927,
+            "commandTokens": 39,
+            "exit": 0,
+            "outputTokens": 1174,
+            "tokens": 1213
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-search": {
+        "counts": {
+          "legacy": {
+            "bytes": 34410,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10398
+          },
+          "raw": {
+            "bytes": 34410,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10398
+          },
+          "v4": {
+            "bytes": 3938,
+            "commandTokens": 45,
+            "exit": 0,
+            "outputTokens": 1203,
+            "tokens": 1248
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "chain-status": {
+        "counts": {
+          "legacy": {
+            "bytes": 60376,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 26456,
+            "tokens": 26464
+          },
+          "raw": {
+            "bytes": 60376,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 26456,
+            "tokens": 26464
+          },
+          "v4": {
+            "bytes": 1025,
+            "commandTokens": 36,
+            "exit": 0,
+            "outputTokens": 370,
+            "tokens": 406
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "legacy_wrapped": false,
+        "v4_wrapped": true
+      },
+      "checks-fail": {
+        "counts": {
+          "legacy": {
+            "bytes": 2732,
+            "commandTokens": 69,
+            "exit": 1,
+            "outputTokens": 976,
+            "tokens": 1045
+          },
+          "raw": {
+            "bytes": 2732,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 976,
+            "tokens": 981
+          },
+          "v4": {
+            "bytes": 192,
+            "commandTokens": 18,
+            "exit": 1,
+            "outputTokens": 74,
+            "tokens": 92
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "checks-pass": {
+        "counts": {
+          "legacy": {
+            "bytes": 2678,
+            "commandTokens": 69,
+            "exit": 0,
+            "outputTokens": 960,
+            "tokens": 1029
+          },
+          "raw": {
+            "bytes": 2678,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 960,
+            "tokens": 965
+          },
+          "v4": {
+            "bytes": 138,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 58,
+            "tokens": 76
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "clean": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "diff": {
+        "counts": {
+          "legacy": {
+            "bytes": 59653,
+            "commandTokens": 58,
+            "exit": 0,
+            "outputTokens": 26213,
+            "tokens": 26271
+          },
+          "raw": {
+            "bytes": 59653,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 26213,
+            "tokens": 26218
+          },
+          "v4": {
+            "bytes": 472,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 163,
+            "tokens": 181
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "find-delete": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "gh-json": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "go-debug": {
+        "counts": {
+          "legacy": {
+            "bytes": 58410,
+            "commandTokens": 73,
+            "exit": 1,
+            "outputTokens": 21587,
+            "tokens": 21660
+          },
+          "raw": {
+            "bytes": 58410,
+            "commandTokens": 10,
+            "exit": 1,
+            "outputTokens": 21587,
+            "tokens": 21597
+          },
+          "v4": {
+            "bytes": 511,
+            "commandTokens": 23,
+            "exit": 1,
+            "outputTokens": 184,
+            "tokens": 207
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "go-failure": {
+        "counts": {
+          "legacy": {
+            "bytes": 2863,
+            "commandTokens": 67,
+            "exit": 1,
+            "outputTokens": 913,
+            "tokens": 980
+          },
+          "raw": {
+            "bytes": 2863,
+            "commandTokens": 4,
+            "exit": 1,
+            "outputTokens": 913,
+            "tokens": 917
+          },
+          "v4": {
+            "bytes": 511,
+            "commandTokens": 17,
+            "exit": 1,
+            "outputTokens": 182,
+            "tokens": 199
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "go-json": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "go-verbose": {
+        "counts": {
+          "legacy": {
+            "bytes": 68240,
+            "commandTokens": 69,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25309
+          },
+          "raw": {
+            "bytes": 68240,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25246
+          },
+          "v4": {
+            "bytes": 152,
+            "commandTokens": 19,
+            "exit": 0,
+            "outputTokens": 67,
+            "tokens": 86
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "go-vet": {
+        "counts": {
+          "legacy": {
+            "bytes": 2566,
+            "commandTokens": 67,
+            "exit": 1,
+            "outputTokens": 813,
+            "tokens": 880
+          },
+          "raw": {
+            "bytes": 2566,
+            "commandTokens": 4,
+            "exit": 1,
+            "outputTokens": 813,
+            "tokens": 817
+          },
+          "v4": {
+            "bytes": 146,
+            "commandTokens": 17,
+            "exit": 1,
+            "outputTokens": 62,
+            "tokens": 79
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "go-warning": {
+        "counts": {
+          "legacy": {
+            "bytes": 20660,
+            "commandTokens": 73,
+            "exit": 0,
+            "outputTokens": 7616,
+            "tokens": 7689
+          },
+          "raw": {
+            "bytes": 20660,
+            "commandTokens": 10,
+            "exit": 0,
+            "outputTokens": 7616,
+            "tokens": 7626
+          },
+          "v4": {
+            "bytes": 198,
+            "commandTokens": 23,
+            "exit": 0,
+            "outputTokens": 75,
+            "tokens": 98
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "go-write": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "gotestsum": {
+        "counts": {
+          "legacy": {
+            "bytes": 30733,
+            "commandTokens": 72,
+            "exit": 0,
+            "outputTokens": 11369,
+            "tokens": 11441
+          },
+          "raw": {
+            "bytes": 30733,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 11369,
+            "tokens": 11375
+          },
+          "v4": {
+            "bytes": 178,
+            "commandTokens": 19,
+            "exit": 0,
+            "outputTokens": 77,
+            "tokens": 96
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "grep": {
+        "counts": {
+          "legacy": {
+            "bytes": 34410,
+            "commandTokens": 63,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10443
+          },
+          "raw": {
+            "bytes": 34410,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10391
+          },
+          "v4": {
+            "bytes": 3931,
+            "commandTokens": 24,
+            "exit": 0,
+            "outputTokens": 1202,
+            "tokens": 1226
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "lint": {
+        "counts": {
+          "legacy": {
+            "bytes": 11000,
+            "commandTokens": 75,
+            "exit": 1,
+            "outputTokens": 2667,
+            "tokens": 2742
+          },
+          "raw": {
+            "bytes": 11000,
+            "commandTokens": 8,
+            "exit": 1,
+            "outputTokens": 2667,
+            "tokens": 2675
+          },
+          "v4": {
+            "bytes": 202,
+            "commandTokens": 21,
+            "exit": 1,
+            "outputTokens": 80,
+            "tokens": 101
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "lock": {
+        "counts": {
+          "legacy": {
+            "bytes": 385406,
+            "commandTokens": 58,
+            "exit": 0,
+            "outputTokens": 117883,
+            "tokens": 117941
+          },
+          "raw": {
+            "bytes": 409391,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 125881,
+            "tokens": 125885
+          },
+          "v4": {
+            "bytes": 2427,
+            "commandTokens": 17,
+            "exit": 0,
+            "outputTokens": 761,
+            "tokens": 778
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "log": {
+        "counts": {
+          "legacy": {
+            "bytes": 7329,
+            "commandTokens": 60,
+            "exit": 0,
+            "outputTokens": 2286,
+            "tokens": 2346
+          },
+          "raw": {
+            "bytes": 7329,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 2286,
+            "tokens": 2293
+          },
+          "v4": {
+            "bytes": 3108,
+            "commandTokens": 20,
+            "exit": 0,
+            "outputTokens": 1084,
+            "tokens": 1104
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "log-stat": {
+        "counts": {
+          "legacy": {
+            "bytes": 1303,
+            "commandTokens": 62,
+            "exit": 0,
+            "outputTokens": 393,
+            "tokens": 455
+          },
+          "raw": {
+            "bytes": 1303,
+            "commandTokens": 9,
+            "exit": 0,
+            "outputTokens": 393,
+            "tokens": 402
+          },
+          "v4": {
+            "bytes": 1303,
+            "commandTokens": 22,
+            "exit": 0,
+            "outputTokens": 393,
+            "tokens": 415
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "minified": {
+        "counts": {
+          "legacy": {
+            "bytes": 12009,
+            "commandTokens": 58,
+            "exit": 0,
+            "outputTokens": 8004,
+            "tokens": 8062
+          },
+          "raw": {
+            "bytes": 12009,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 8004,
+            "tokens": 8008
+          },
+          "v4": {
+            "bytes": 333,
+            "commandTokens": 17,
+            "exit": 0,
+            "outputTokens": 186,
+            "tokens": 203
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "npm-fail": {
+        "counts": {
+          "legacy": {
+            "bytes": 1985,
+            "commandTokens": 68,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 673
+          },
+          "raw": {
+            "bytes": 1985,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 610
+          },
+          "v4": {
+            "bytes": 329,
+            "commandTokens": 18,
+            "exit": 1,
+            "outputTokens": 132,
+            "tokens": 150
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "npm-pass": {
+        "counts": {
+          "legacy": {
+            "bytes": 1885,
+            "commandTokens": 65,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 630
+          },
+          "raw": {
+            "bytes": 1885,
+            "commandTokens": 2,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 567
+          },
+          "v4": {
+            "bytes": 188,
+            "commandTokens": 15,
+            "exit": 0,
+            "outputTokens": 80,
+            "tokens": 95
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "nul": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "outline": {
+        "counts": {
+          "legacy": {
+            "bytes": 60553,
+            "commandTokens": 57,
+            "exit": 0,
+            "outputTokens": 11449,
+            "tokens": 11506
+          },
+          "raw": {
+            "bytes": 60553,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 11449,
+            "tokens": 11452
+          },
+          "v4": {
+            "bytes": 9965,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 2427,
+            "tokens": 2443
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "patch": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": false,
+        "v4_wrapped": false
+      },
+      "porcelain": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "push": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "pytest": {
+        "counts": {
+          "legacy": {
+            "bytes": 4855,
+            "commandTokens": 69,
+            "exit": 1,
+            "outputTokens": 1505,
+            "tokens": 1574
+          },
+          "raw": {
+            "bytes": 4855,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 1505,
+            "tokens": 1510
+          },
+          "v4": {
+            "bytes": 369,
+            "commandTokens": 18,
+            "exit": 1,
+            "outputTokens": 114,
+            "tokens": 132
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "reset": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": false,
+        "v4_wrapped": false
+      },
+      "revision": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "rm": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      },
+      "search": {
+        "counts": {
+          "legacy": {
+            "bytes": 34797,
+            "commandTokens": 68,
+            "exit": 0,
+            "outputTokens": 10495,
+            "tokens": 10563
+          },
+          "raw": {
+            "bytes": 34797,
+            "commandTokens": 14,
+            "exit": 0,
+            "outputTokens": 10495,
+            "tokens": 10509
+          },
+          "v4": {
+            "bytes": 4040,
+            "commandTokens": 27,
+            "exit": 0,
+            "outputTokens": 1232,
+            "tokens": 1259
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "search-none": {
+        "counts": {
+          "legacy": {
+            "bytes": 0,
+            "commandTokens": 64,
+            "exit": 1,
+            "outputTokens": 0,
+            "tokens": 64
+          },
+          "raw": {
+            "bytes": 0,
+            "commandTokens": 12,
+            "exit": 1,
+            "outputTokens": 0,
+            "tokens": 12
+          },
+          "v4": {
+            "bytes": 0,
+            "commandTokens": 25,
+            "exit": 1,
+            "outputTokens": 0,
+            "tokens": 25
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "short-status": {
+        "counts": {
+          "legacy": {
+            "bytes": 282,
+            "commandTokens": 60,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 185
+          },
+          "raw": {
+            "bytes": 282,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 132
+          },
+          "v4": {
+            "bytes": 282,
+            "commandTokens": 20,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 145
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "show": {
+        "counts": {
+          "legacy": {
+            "bytes": 59475,
+            "commandTokens": 59,
+            "exit": 0,
+            "outputTokens": 26169,
+            "tokens": 26228
+          },
+          "raw": {
+            "bytes": 59475,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 26169,
+            "tokens": 26175
+          },
+          "v4": {
+            "bytes": 368,
+            "commandTokens": 19,
+            "exit": 0,
+            "outputTokens": 143,
+            "tokens": 162
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "small": {
+        "counts": {
+          "legacy": {
+            "bytes": 5771,
+            "commandTokens": 57,
+            "exit": 0,
+            "outputTokens": 1106,
+            "tokens": 1163
+          },
+          "raw": {
+            "bytes": 5771,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 1106,
+            "tokens": 1109
+          },
+          "v4": {
+            "bytes": 5771,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 1106,
+            "tokens": 1122
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "status": {
+        "counts": {
+          "legacy": {
+            "bytes": 723,
+            "commandTokens": 58,
+            "exit": 0,
+            "outputTokens": 243,
+            "tokens": 301
+          },
+          "raw": {
+            "bytes": 723,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 243,
+            "tokens": 248
+          },
+          "v4": {
+            "bytes": 539,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 204,
+            "tokens": 222
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "vitest-fail": {
+        "counts": {
+          "legacy": {
+            "bytes": 1985,
+            "commandTokens": 69,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 674
+          },
+          "raw": {
+            "bytes": 1985,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 610
+          },
+          "v4": {
+            "bytes": 332,
+            "commandTokens": 18,
+            "exit": 1,
+            "outputTokens": 133,
+            "tokens": 151
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "vitest-pass": {
+        "counts": {
+          "legacy": {
+            "bytes": 1885,
+            "commandTokens": 67,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 632
+          },
+          "raw": {
+            "bytes": 1885,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 568
+          },
+          "v4": {
+            "bytes": 189,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 81,
+            "tokens": 97
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "legacy_wrapped": true,
+        "v4_wrapped": true
+      },
+      "worktrees": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "legacy_wrapped": true,
+        "v4_wrapped": false
+      }
+    },
+    "failures": 0,
+    "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
+    "promptfoo": "0.128.0",
+    "recovered": 37,
+    "seconds": 11.716,
+    "tiktoken": "0.14.0",
+    "tokenizer": "o200k_base",
+    "totals": {
+      "legacy": 1333019,
+      "raw": 1339196,
+      "v4": 21448
+    }
+  },
+  "gates": {
+    "fidelity": true,
+    "latency": true,
+    "parity": true,
+    "race": true,
+    "replay": true,
+    "savings": true
+  },
+  "latency": {
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "logical_cpus": 1,
+    "n": 500,
+    "p100_ms": 5.7305,
+    "p50_ms": 2.8856,
+    "p95_ms": 3.2961,
+    "p99_ms": 3.6974
+  },
+  "llm": {
+    "auth": "ChatGPT",
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "cases": {
+      "browser-fail": {
+        "raw": true,
+        "v4": true
+      },
+      "catalog": {
+        "raw": true,
+        "v4": true
+      },
+      "checks-fail": {
+        "raw": true,
+        "v4": true
+      },
+      "diff": {
+        "raw": true,
+        "v4": true
+      },
+      "go-debug": {
+        "raw": true,
+        "v4": true
+      },
+      "go-warning": {
+        "raw": true,
+        "v4": true
+      },
+      "lint": {
+        "raw": true,
+        "v4": true
+      },
+      "log": {
+        "raw": true,
+        "v4": true
+      },
+      "outline": {
+        "raw": true,
+        "v4": true
+      },
+      "pytest": {
+        "raw": true,
+        "v4": true
+      },
+      "status": {
+        "raw": true,
+        "v4": true
+      },
+      "vitest-fail": {
+        "raw": true,
+        "v4": true
+      }
+    },
+    "cli": "codex-cli 0.160.0",
+    "failures": 0,
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "paid_api_usd": 0,
+    "pairs": 12,
+    "promptfoo": "0.128.0",
+    "provider": "codex exec --sandbox read-only",
+    "scores": {
+      "raw": 12,
+      "v4": 12
+    },
+    "seconds": 80.716,
+    "tiktoken": "0.14.0",
+    "tokenizer": "o200k_base"
+  },
+  "race": {
+    "arch": "amd64",
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "go": "go1.26.8",
+    "os": "linux",
+    "packages": 17,
+    "passed": 14,
+    "tested": 14
+  },
+  "replay": {
+    "all": {
+      "count": 1405,
+      "delivered": 728448,
+      "legacy": 1242909,
+      "output": 891428,
+      "raw": 1226710,
+      "reduced": 33,
+      "v4": 1073072
+    },
+    "cat": {
+      "count": 31,
+      "delivered": 47907,
+      "legacy": 149263,
+      "output": 146908,
+      "raw": 147751,
+      "reduced": 18,
+      "v4": 49094
+    },
+    "eligible": {
+      "count": 82,
+      "delivered": 89818,
+      "legacy": 259160,
+      "output": 252798,
+      "raw": 256136,
+      "reduced": 33,
+      "v4": 94084
+    },
+    "gh pr checks": {
+      "count": 2,
+      "delivered": 110,
+      "legacy": 272,
+      "output": 128,
+      "raw": 156,
+      "reduced": 1,
+      "v4": 160
+    },
+    "gh run view": {
+      "count": 1,
+      "delivered": 4059,
+      "legacy": 4138,
+      "output": 4059,
+      "raw": 4080,
+      "reduced": 0,
+      "v4": 4091
+    },
+    "git diff": {
+      "count": 12,
+      "delivered": 31816,
+      "legacy": 96244,
+      "output": 94890,
+      "raw": 95608,
+      "reduced": 11,
+      "v4": 32666
+    },
+    "git status": {
+      "count": 2,
+      "delivered": 63,
+      "legacy": 181,
+      "output": 63,
+      "raw": 75,
+      "reduced": 0,
+      "v4": 97
+    },
+    "go build": {
+      "count": 2,
+      "delivered": 0,
+      "legacy": 38,
+      "output": 0,
+      "raw": 38,
+      "reduced": 0,
+      "v4": 62
+    },
+    "go test": {
+      "count": 16,
+      "delivered": 585,
+      "legacy": 2271,
+      "output": 1069,
+      "raw": 2271,
+      "reduced": 2,
+      "v4": 1979
+    },
+    "go vet": {
+      "count": 6,
+      "delivered": 0,
+      "legacy": 195,
+      "output": 0,
+      "raw": 142,
+      "reduced": 0,
+      "v4": 213
+    },
+    "including_mixed": {
+      "count": 539,
+      "delivered": 469855,
+      "legacy": 753228,
+      "output": 632835,
+      "raw": 750204,
+      "reduced": 33,
+      "v4": 596566
+    },
+    "mixed": {
+      "count": 457,
+      "delivered": 380037,
+      "legacy": 494068,
+      "output": 380037,
+      "raw": 494068,
+      "reduced": 0,
+      "v4": 502482
+    },
+    "npm test": {
+      "count": 1,
+      "delivered": 398,
+      "legacy": 860,
+      "output": 801,
+      "raw": 803,
+      "reduced": 1,
+      "v4": 411
+    },
+    "other": {
+      "count": 866,
+      "delivered": 258593,
+      "legacy": 489681,
+      "output": 258593,
+      "raw": 476506,
+      "reduced": 0,
+      "v4": 476506
+    },
+    "rg": {
+      "count": 9,
+      "delivered": 4880,
+      "legacy": 5698,
+      "output": 4880,
+      "raw": 5212,
+      "reduced": 0,
+      "v4": 5311
+    },
+    "validation": {
+      "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
+      "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+      "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
+      "tiktoken": "0.14.0",
+      "tokenizer": "o200k_base"
+    }
+  }
+}

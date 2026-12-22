@@ -1,12 +1,20 @@
-# Privacy and local diagnostic logs
+# Privacy, recovery and telemetry
 
-Pith stores telemetry in its configured local storage directory. Diagnostic command/output logs are **disabled by default**.
+## Native Codex execution
 
-To opt in, set `snag_logging: true` in Pith's `config.json`. Pith redacts common API-key, token, secret, password, and bearer-token values before writing, but redaction is heuristic and cannot guarantee removal of every sensitive value. Logs are owner-only, retain at most 1 MiB before one rotated prior file is kept, and can be disabled again by setting `snag_logging` to `false`.
+`pith hook codex` and `pith rewrite` inspect the proposed command locally. They do not execute it, record a proposal, or open the database. The native command itself still has its usual access to files, environment variables and the network.
 
-`pith reset --all` removes telemetry and both diagnostic log files. Use a storage directory with appropriate local-disk protections.
+When `pith exec` shortens a capture, the footer identifies a **local, unredacted copy of combined stdout and stderr**. This can include credentials or private source code. Recovery is enabled on this path even when diagnostic logging is off. Paths default to `~/.pith/tee/<unix-ms>-<sha256-prefix>.log`. Set `PITH_TEE_DIR` to choose a private directory. On supported Unix systems the directory must be owned by the user with mode `0700` and files are created with mode `0600`. The ring retains at most 64 managed files and 32,000,000 bytes. Eviction happens on write. No time-based expiry or secure erasure is promised.
 
-## Bounded execution accounting
+Use `PITH_RAW=1` to bypass capture. A terminal, a failed recovery write, or a capture larger than the ring budget also delivers native output. `pith reset --all` does not remove the separate recovery directory. Delete individual recovery files when no longer needed.
+
+Native SQLite accounting is local and best effort. The `native_totals` table records fixed family, parser and reason labels, execution counts, exact byte totals, estimated token totals, added wrapper bytes and elapsed command milliseconds. It contains no arguments, output, recovery paths or per-invocation timestamps. `pith gain` includes these totals. Legacy JSONL export and sync omit them. `PITH_STORAGE_PATH` selects the native directory, defaulting to `~/.pith`.
+
+## Legacy diagnostics
+
+Diagnostic command and output logging for the older CLI is **disabled by default**. To opt in, set `snag_logging` to `true` in `config.json`. Heuristic redaction can miss sensitive values. Logs are owner-only and rotate at 1 MiB with one prior file. `pith reset --all` removes telemetry and both diagnostic logs from the selected store.
+
+## Legacy execution accounting
 
 Telemetry remains default-enabled on existing CLI entry points. Pi transform
 requests can explicitly set `telemetryEnabled: false`; this is honored before
@@ -19,13 +27,13 @@ Execution accounting includes one fixed `decision_reason` value: `transformed`,
 or a free-form explanation. Legacy, missing, and invalid reasons are `unknown`;
 Pith does not infer reasons from historical commands or output.
 
-This metadata adds no command/output retention and does not expand existing
-command metadata. Record retains its existing credential redaction for command
-metadata. Record and JSONL import clear `original_content` and
-`compressed_content`; both full and incremental exports emit these fields empty,
-including for legacy rows. JSONL retains its existing command metadata and
-duplicate identity for compatibility. No new raw command/output logs are enabled.
+Legacy execution history can retain command metadata with best-effort credential redaction. Initializing the legacy store migrates away the old `original_content` and `compressed_content` columns and their output search index. Search covers command metadata only. Legacy JSONL exports keep both output fields empty for compatibility. Imported output is discarded. Migrating the schema does not erase copies in external backups.
 
 ## Network behavior
 
 Update checks use anonymous requests to the public GitHub Releases API and never read `GITHUB_TOKEN` or invoke `gh auth`. `pith audit anomalies --diagnose` sends bounded, redacted diagnostic snippets to Gemini only when you also pass `--allow-external-ai`; without that flag no data is sent. The local dashboard bundles its JavaScript, CSS, and fonts and makes no browser requests to third-party CDNs.
+
+
+## Evaluation
+
+The optional paired evaluation sends only synthetic questions and evidence to Codex using the local ChatGPT login. A generated temporary recovery path can be part of a synthetic question. The real rollout replay is separate, local and model-free. It exchanges data in memory over pipes, never reruns a recorded command, and reports only fixed family labels, integer totals and tool fingerprints.

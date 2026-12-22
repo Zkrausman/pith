@@ -6,6 +6,8 @@ okf_version: "0.2"
 
 ## Concepts
 
+- [Native Codex execution and recovery](/concepts/native-codex-recovery.md)
+
 - [Composite Git capture preservation](/concepts/composite-git-preservation.md)
 
 - [Preservation-reason accounting](/concepts/preservation-reason-accounting.md)

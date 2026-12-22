@@ -17,7 +17,7 @@ graph TD
 
 ## Architecture
 
-`SetupCodexPreToolUseHook` is the Codex-only `pith --hooks` path. It installs the running Pith executable and embedded adapter at stable user paths, then updates only the user-level `hooks.PreToolUse` Bash matcher in `~/.codex/hooks.json`. It leaves Codex hook trust to the user. See `integrations/codex/README.md` for install, trust, and uninstall guidance.
+`SetupCodexPreToolUseHook` installs the current Go binary and manages the user-level Bash handler for `pith --hooks`. `UpgradeCodex` handles the separately reviewed v3.5.1 migration, including the legacy default rules. Both leave Codex trust to the user. See [installation and rollback](../../integrations/codex/README.md#installation-and-rollback).
 
 <!-- mermaid-start -->
 ```mermaid

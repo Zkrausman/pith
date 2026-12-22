@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,23 +16,23 @@ import (
 
 	"github.com/spf13/cobra"
 
+	_ "pith/internal/hookentry"
 	"pith/pkg/advisor"
 	"pith/pkg/anomaly"
 	"pith/pkg/config"
 	"pith/pkg/gui"
+	"pith/pkg/hook"
 	"pith/pkg/install"
 	"pith/pkg/parser"
 	"pith/pkg/pi"
+	"pith/pkg/rewrite"
 	"pith/pkg/runner"
 	"pith/pkg/selfupdate"
 	"pith/pkg/telemetry"
 )
 
-//go:embed integrations/codex/pre_tool_use_pith.py
-var codexPreToolUseAdapter []byte
-
 var installCodexHooksCommand = func(cmd *cobra.Command) error {
-	result, err := install.SetupCodexPreToolUseHook(codexPreToolUseAdapter)
+	result, err := install.SetupCodexPreToolUseHook()
 	if err != nil {
 		for _, backup := range result.Backups {
 			cmd.PrintErrf("Backup retained: %s\n", backup)
@@ -41,7 +40,7 @@ var installCodexHooksCommand = func(cmd *cobra.Command) error {
 		return err
 	}
 	cmd.Printf("Installed Codex PreToolUse/Bash hook in %s.\n", result.SettingsPath)
-	cmd.Printf("Adapter: %s\nPith binary: %s\n", result.AdapterPath, result.BinaryPath)
+	cmd.Printf("Pith binary: %s\n", result.BinaryPath)
 	for _, backup := range result.Backups {
 		cmd.Printf("Backup: %s\n", backup)
 	}
@@ -51,7 +50,7 @@ var installCodexHooksCommand = func(cmd *cobra.Command) error {
 
 var installPithBinaryCommand = install.Install
 
-const version = "v4.0.0"
+const version = "v4.1.0"
 
 const (
 	codexWrapperRecordMaxJSONBytes = 2048
@@ -254,6 +253,29 @@ func NewRootCmd() *cobra.Command {
 
 	hookCmd.Flags().String("source", "unknown", "The agent or CLI triggering the hook")
 
+	nativeHook := &cobra.Command{Use: "hook", Short: "Handle an editor hook event"}
+	nativeHook.AddCommand(&cobra.Command{Use: "codex", Short: "Read one Codex PreToolUse event", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		return hook.Codex(cmd.InOrStdin(), cmd.OutOrStdout(), binaryPath())
+	}})
+	rootCmd.AddCommand(nativeHook, &cobra.Command{
+		Use: "rewrite -- <bash-command>", Short: "Preview eligible Bash segment rewrites", Args: cobra.ExactArgs(1),
+		Run: func(cmd *cobra.Command, args []string) {
+			text := args[0]
+			if os.Getenv("PITH_RAW") != "1" {
+				text = rewrite.Bash(text, binaryPath()).Command
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), text)
+		},
+	}, &cobra.Command{
+		Use: "exec -- <command> [args...]", Short: "Run one eligible native command with recovery", DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) < 2 || args[0] != "--" {
+				return errors.New("usage: pith exec -- <command> [args...]")
+			}
+			os.Exit(runner.Exec(args[1:], binaryPath()))
+			return nil
+		},
+	})
 	rootCmd.AddCommand(configCmd)
 	rootCmd.AddCommand(gainCmd)
 	rootCmd.AddCommand(discoverCmd)
@@ -272,6 +294,14 @@ func NewRootCmd() *cobra.Command {
 	rootCmd.AddCommand(newAuditCmd())
 
 	return rootCmd
+}
+
+func binaryPath() string {
+	path, err := os.Executable()
+	if err != nil {
+		return "pith"
+	}
+	return path
 }
 
 func main() {
@@ -561,6 +591,9 @@ func runConfig(cmd *cobra.Command, args []string) error {
 
 func runGain(cmd *cobra.Command, args []string) error {
 	cfg, _ := config.LoadConfig()
+	if dir := os.Getenv("PITH_STORAGE_PATH"); dir != "" && os.Getenv("PITH_STORAGE") == "" {
+		cfg.StoragePath = dir
+	}
 	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
 	if err != nil {
 		return err
@@ -971,6 +1004,9 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 
 func runReset(cmd *cobra.Command, args []string) error {
 	cfg, _ := config.LoadConfig()
+	if dir := os.Getenv("PITH_STORAGE_PATH"); dir != "" && os.Getenv("PITH_STORAGE") == "" {
+		cfg.StoragePath = dir
+	}
 	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
 	if err != nil {
 		return err

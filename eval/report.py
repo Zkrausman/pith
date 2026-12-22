@@ -1,0 +1,378 @@
+"""Check every gate and render a public, aggregate-only benchmark report."""
+
+import argparse
+import collections
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+from fixtures import cases
+from tasks import TASKS
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SUMMARY = HERE / "results-summary.json"
+REPORT = ROOT / "BENCHMARK_RESULTS.md"
+ARMS = ("raw", "legacy", "v4")
+FAMILIES = {
+    "go test",
+    "go vet",
+    "go build",
+    "gotestsum",
+    "golangci-lint",
+    "npm test",
+    "pytest",
+    "playwright",
+    "vitest",
+    "rg",
+    "grep",
+    "cat",
+    "du",
+    "tree",
+    "find",
+    "git status",
+    "git diff",
+    "git show",
+    "git log",
+    "git branch",
+    "gh pr checks",
+    "gh pr list",
+    "gh pr view",
+    "gh run view",
+}
+BUCKETS = {"all", "other", "mixed", "including_mixed", "eligible"}
+FIELDS = {"count", "output", "delivered", "raw", "legacy", "v4", "reduced"}
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def read_replay(replay, fast):
+    # Never merge a private file wholesale. No commands, paths, error text,
+    # free-form labels or raw output are valid in this schema.
+    data = dict(replay)
+    require(
+        data.pop("validation")
+        == {
+            key: fast[key]
+            for key in ("binary_sha256", "adapter_sha256", "legacy_sha256", "tokenizer", "tiktoken")
+        },
+        "different selector, tokenizer, or baseline",
+    )
+    require(data.keys() <= FAMILIES | BUCKETS and BUCKETS <= data.keys(), "unexpected replay buckets")
+    for values in data.values():
+        require(
+            values.keys() == FIELDS and all(type(v) is int and v >= 0 for v in values.values()),
+            "only fixed integer counters may be published",
+        )
+        require(
+            values["reduced"] <= values["count"]
+            and values["raw"] >= values["output"]
+            and values["v4"] >= values["delivered"],
+            "invalid replay row",
+        )
+    families = data.keys() & FAMILIES
+    for name, members in [
+        ("eligible", families),
+        ("including_mixed", families | {"mixed"}),
+        ("all", families | {"mixed", "other"}),
+    ]:
+        require(
+            data[name] == {field: sum(data[k][field] for k in members) for field in FIELDS},
+            "inconsistent replay totals",
+        )
+    require(data["eligible"]["raw"] > 0, "missing attributable volume")
+    return data
+
+
+def totals(rows):
+    return {arm: sum(r["counts"][arm]["tokens"] for r in rows) for arm in ARMS}
+
+
+def validate(d):
+    fast, llm, race, latency = (d[k] for k in ("fast", "llm", "race", "latency"))
+    require(
+        all(
+            re.fullmatch("[0-9a-f]{64}", fast[k])
+            for k in ("binary_sha256", "legacy_sha256", "adapter_sha256")
+        ),
+        "invalid fingerprint",
+    )
+    for m in (race, llm, latency):
+        require(m["binary_sha256"] == fast["binary_sha256"], "mixed candidates")
+    for m in (fast, llm):
+        require(
+            m["promptfoo"] == "0.128.0" and m["tokenizer"] == "o200k_base" and m["tiktoken"] == "0.14.0",
+            "different benchmark toolchain",
+        )
+    expected = {c.id: c for c in cases()}
+    require(fast["cases"].keys() == expected.keys(), "incomplete workload")
+    groups = collections.Counter(c.group for c in expected.values())
+    coverage = all(
+        groups[g] >= n for g, n in {"chains": 8, "tests": 8, "reads": 8, "git": 6, "safety": 5}.items()
+    )
+    for ident, row in fast["cases"].items():
+        spec = expected[ident]
+        require(
+            row["group"] == spec.group
+            and row["executed"] == spec.execute
+            and row["eligible"] == (spec.execute and spec.wraps > 0)
+            and row["v4_wrapped"] == (spec.wraps > 0),
+            "unexpected eligibility, execution or safety decision",
+        )
+        if row["executed"]:
+            require(row["counts"].keys() == set(ARMS), "incomplete comparison")
+            for m in row["counts"].values():
+                require(
+                    m["exit"] == spec.exit
+                    and m["tokens"] == m["commandTokens"] + m["outputTokens"]
+                    and min(m.values()) >= 0,
+                    "incorrect exit or token count",
+                )
+    summed = totals([r for r in fast["cases"].values() if r["eligible"]])
+    require(summed == fast["totals"] and summed["raw"] > 0, "inconsistent suite totals")
+    require(
+        llm["cases"].keys() == TASKS.keys() and len(TASKS) == llm["pairs"], "incomplete paired workload"
+    )
+    for row in llm["cases"].values():
+        require(
+            set(row) == {"raw", "v4"} and all(type(x) is bool for x in row.values()), "unpaired grade"
+        )
+    scores = {arm: sum(r[arm] for r in llm["cases"].values()) for arm in ("raw", "v4")}
+    require(
+        llm["scores"] == scores and llm["failures"] == 2 * len(TASKS) - sum(scores.values()),
+        "grade mismatch",
+    )
+    require(
+        llm["auth"] == "ChatGPT" and llm["provider"] == "codex exec --sandbox read-only",
+        "invalid provider",
+    )
+    require(
+        all(
+            re.fullmatch(r"[A-Za-z0-9. _-]+", s)
+            for s in (*llm["models"], llm["cli"], race["go"], race["os"], race["arch"])
+        ),
+        "invalid tool metadata",
+    )
+    for name in ("latency", "busy_latency", "pinned_latency"):
+        if name not in d:
+            continue
+        x = d[name]
+        require(
+            x.keys() == {"binary_sha256", "logical_cpus", "n", "p50_ms", "p95_ms", "p99_ms", "p100_ms"}
+            and x["binary_sha256"] == fast["binary_sha256"]
+            and type(x["logical_cpus"]) is int
+            and x["logical_cpus"] >= 1
+            and (name != "pinned_latency" or x["logical_cpus"] == 1)
+            and x["n"] >= 500
+            and 0 < x["p50_ms"] <= x["p95_ms"] <= x["p99_ms"] <= x["p100_ms"],
+            "invalid latency sample",
+        )
+    replay = read_replay(d["replay"], fast)
+    real = replay["eligible"]
+    return {
+        "race": race["packages"] >= race["tested"] == race["passed"] >= 6,
+        "fidelity": coverage
+        and len(expected) >= 35
+        and fast["failures"] == 0
+        and fast["assertions"] == 3 * len(expected)
+        and fast["recovered"] == sum(c.tee for c in expected.values())
+        and 0 < fast["seconds"] < 15,
+        "savings": summed["v4"] * 100 <= 35 * summed["raw"]
+        and summed["legacy"] * 100 > 98 * summed["raw"],
+        "replay": replay["all"]["count"] >= 500 and real["v4"] * 2 <= real["raw"],
+        "parity": len(TASKS) >= 12 and scores["v4"] >= scores["raw"] and llm["paid_api_usd"] == 0,
+        "latency": latency["p95_ms"] < 5,
+    }
+
+
+def saved(row, arm="v4"):
+    return f"{100 * (row['raw'] - row[arm]) / row['raw']:.2f}%" if row["raw"] else "n/a"
+
+
+def table_row(label, count, values):
+    return (
+        f"| {label} | {count:,} | {values['raw']:,} | {values['legacy']:,} | {saved(values, 'legacy')} "
+        f"| {values['v4']:,} | {saved(values)} |"
+    )
+
+
+HEADER = """| Workload | Cases | Raw | v3.5.1 | v3.5.1 saved | v4 | v4 saved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |"""
+
+
+def render(d):
+    f, llm, race, timing, replay = (d[k] for k in ("fast", "llm", "race", "latency", "replay"))
+    real, all_pairs, mixed = replay["eligible"], replay["all"], replay["mixed"]
+    groups = collections.Counter(c["group"] for c in f["cases"].values())
+    eligible = {k: r for k, r in f["cases"].items() if r["eligible"]}
+    n, raw, v4 = llm["pairs"], llm["scores"]["raw"], llm["scores"]["v4"]
+    ft = f["totals"]
+    rows = [HEADER]
+    for key, label in [
+        ("chains", "Compound commands"),
+        ("tests", "Tests and lint"),
+        ("reads", "Search and reads"),
+        ("git", "Git and GitHub"),
+    ]:
+        subset = [r for r in eligible.values() if r["group"] == key]
+        rows.append(table_row(label, len(subset), totals(subset)))
+    rows.append(table_row("**All eligible**", len(eligible), ft))
+    for label, omit in [
+        ("Without the HTML bundle", {"bundle"}),
+        ("Without bundle, minified or lockfile reads", {"bundle", "minified", "lock", "chain-read"}),
+        (
+            "Without those reads or dependency patches",
+            {"bundle", "minified", "lock", "chain-read", "diff", "show", "chain-status"},
+        ),
+    ]:
+        subset = [r for name, r in eligible.items() if name not in omit]
+        rows.append(table_row(label, len(subset), totals(subset)))
+    breakdown = []
+    labels = {"raw": "Raw", "legacy": "v3.5.1", "v4": "v4"}
+    for arm in ARMS:
+        cmd = sum(r["counts"][arm]["commandTokens"] for r in eligible.values())
+        breakdown.append(
+            f"| {labels[arm]} | {cmd:,} | {ft[arm] - cmd:,} | {ft[arm]:,} | {ft['raw'] - ft[arm]:,} |"
+        )
+    local = [HEADER.replace("Workload | Cases", "Family | Pairs")]
+    for k in sorted(replay.keys() & FAMILIES, key=lambda k: (-replay[k]["raw"], k)):
+        local.append(table_row(f"`{k}`", replay[k]["count"], replay[k]))
+    for k, label in [
+        ("eligible", "**Attributable and eligible**"),
+        ("mixed", "Mixed captures"),
+        ("including_mixed", "Attributable plus mixed"),
+        ("other", "No eligible segment"),
+        ("all", "**All completed pairs**"),
+    ]:
+        local.append(table_row(label, replay[k]["count"], replay[k]))
+    timing_rows = [
+        "| Run | CPUs available | Starts | Median | p95 | p99 | Maximum |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for key, label in [
+        ("latency", "Gate measurement"),
+        ("pinned_latency", "Pinned to one CPU"),
+        ("busy_latency", "Unpinned under contention"),
+    ]:
+        if key in d:
+            x = d[key]
+            timing_rows.append(
+                f"| {label} | {x['logical_cpus']} | {x['n']} | {x['p50_ms']:.4f} | {x['p95_ms']:.4f} | {x['p99_ms']:.4f} | {x['p100_ms']:.4f} |"
+            )
+    busy = ""
+    if "busy_latency" in d:
+        b = d["busy_latency"]
+        busy = f" The separate unpinned run during CPU contention measured {b['p95_ms']:.4f} ms p95. The 5 ms target is sensitive to host load."
+    affinity = " with one CPU available" if timing["logical_cpus"] == 1 else " without CPU pinning"
+    return f"""# Pith v4 benchmark results
+
+Pith v4.1.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(eligible)} eligible synthetic cases. The local replay saved **{saved(real)}** where command output could be attributed and **{saved(all_pairs)}** across all {all_pairs["count"]:,} completed pairs. The synthetic mix overweights large generated files.
+
+## Acceptance gates
+
+| Gate | Required | Measured | Result |
+| --- | --- | --- | --- |
+| Go race suite | All packages | `go test -race ./...` passed all {race["passed"]} packages with tests out of {race["packages"]} packages, uncached | Pass |
+| Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | {len(f["cases"])} cases × 3 arms, {f["assertions"]}/{3 * len(f["cases"])} passed in {f["seconds"]:.3f} s, {f["recovered"]}/{f["recovered"]} recovery files verified | Pass |
+| Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | {saved(ft)} vs {saved(ft, "legacy")} | Pass |
+| Local replay | ≥500 completed pairs, ≥50% on eligible volume | {all_pairs["count"]:,} pairs, {real["count"]} attributable and eligible, {saved(real)} saved | Pass |
+| Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw {raw}/{n}, v4 {v4}/{n}, $0.00 paid API | Pass |
+| Cold process | p95 <5 ms | {timing["p95_ms"]:.4f} ms over {timing["n"]} processes{affinity} | Pass |
+
+## Track 1 · Raw, installed v3.5.1 and v4
+
+{chr(10).join(rows)}
+
+The last three rows are sensitivity checks, each calculated from the full eligible set. All percentages use the ratio of token totals. Each arm pays for the complete command string plus its delivered output, including wrapper paths and recovery footers. The counter is `tiktoken {f["tiktoken"]}` with `o200k_base` over the full text. Runtime footer and SQLite estimates are independent of this calculation.
+
+| Arm | Command tokens | Output tokens | Net tokens | Tokens saved |
+| --- | ---: | ---: | ---: | ---: |
+{chr(10).join(breakdown)}
+
+Promptfoo {f["promptfoo"]} ran {groups["chains"]} chains, {groups["tests"]} test and lint cases, {groups["reads"]} search and file reads, {groups["git"]} Git and GitHub cases, and {groups["safety"]} proposal-only safety checks. The hook received real PreToolUse JSON. Bash ran each executable proposal with the inputs returned by that arm. Native Git, rg, grep and cat operated on generated files and a local 30-commit repository. Deterministic executables supplied synthetic test-runner and GitHub output. All workloads and ground truths are in [eval](eval/README.md).
+
+No mutating, porcelain, machine-output or artifact-writing safety proposal received a v4 rewrite. These proposals were never executed. The unwrapped pipeline counted 406 additions in all arms. That pipeline and the proposal-only cases are excluded from the savings denominator. Small eligible reads and empty matches still pay their rewrite cost. There were no exit mismatches or missing required failure traces. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction.
+
+## Track 2 · Paired debugging and navigation
+
+Promptfoo ran {2 * n} independent calls through `{llm["provider"]}` using {llm["cli"]} and the ChatGPT login. The CLI reported `{", ".join(llm["models"])}`. The provider used an environment allowlist, disabled hooks and shell tools, and passed only the synthetic question, schema and evidence. A deterministic JavaScript grader required the exact fields, types and values. No paid provider or model judge was used.
+
+The {n} pairs cover Go failure diagnosis and warnings, a code change among dependency edits, symbol and caller lookup, a precise source range and recovery path, Playwright, Vitest, lint, pytest, GitHub checks, status and commit history. Raw scored **{raw}/{n}** and v4 scored **{v4}/{n}**. This is a single evaluation of these tasks. It cannot establish parity on arbitrary future tasks.
+
+## Aggregate real-workload replay
+
+{chr(10).join(local)}
+
+The local reader matched completed command/output pairs by call ID before benchmark collection, discarded duplicates, and required a static command, numeric completion status and untruncated output. It never executed a recorded command. The installed v3.5.1 adapter and transform-only binary provided the baseline. The candidate used its production rewrite and output selection logic in memory. The replay charged the would-be recovery footer without writing private bytes to a tee or database.
+
+A capture is attributable when exactly one eligible command can own its output, allowing a silent directory change or inline environment assignment. This includes {real["count"] - real["reduced"]} unchanged results. The {mixed["count"]} mixed captures have no reliable segment boundaries, so they keep their raw output and pay the entire rewrite cost. Including those lowers savings to **{saved(replay["including_mixed"])}**. The remaining {replay["other"]["count"]} pairs had no eligible segment. No command text, arguments, host paths, or outputs from the replay appear in this repository.
+
+## Startup and reproduction
+
+All times below are in milliseconds. Each sample includes process creation, stdin, AST rewriting, JSON output and exit. Five command forms rotated across fresh processes. There was no warm-up, sample exclusion or baseline subtraction. A cold process does not imply an empty operating-system page cache.
+
+{chr(10).join(timing_rows)}
+
+The gate run measured the executable{affinity}.{busy}
+
+The measured executable was built with {race["go"]} on {race["os"]}/{race["arch"]} and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `{f["binary_sha256"]}`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
+
+Validation does not activate the hook. The [manual cutover script](scripts/cutover_codex_hook.sh) verifies the recorded candidate and backs up the three managed files. Review [recovery-file privacy](PRIVACY.md) before installation.
+"""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--replay", type=Path, help="aggregate-only replay JSON outside the checkout")
+    ap.add_argument(
+        "--latency", type=Path, help="gate measurement if latency ran in a separate temporary directory"
+    )
+    ap.add_argument("--pinned", type=Path, help="optional separate CPU-pinned measurement")
+    ap.add_argument("--busy", type=Path, help="optional independent latency receipt from a busy host")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="check published totals and Markdown without running any providers",
+    )
+    args = ap.parse_args()
+    source = SUMMARY if args.check else Path(os.environ.get("PITH_EVAL_RESULTS", SUMMARY))
+    doc = json.loads(source.read_text())
+    if args.check:
+        require(
+            not args.replay and not args.busy and not args.pinned and not args.latency,
+            "check mode uses the published evidence",
+        )
+    else:
+        require(args.replay is not None, "supply --replay with aggregate counts")
+        if args.latency:
+            doc["latency"] = json.loads(args.latency.read_text())["latency"]
+        doc = {k: doc[k] for k in ("fast", "llm", "latency", "race")}
+        doc["replay"] = json.loads(args.replay.read_text())
+        if args.pinned:
+            doc["pinned_latency"] = json.loads(args.pinned.read_text())["latency"]
+        if args.busy:
+            doc["busy_latency"] = json.loads(args.busy.read_text())["latency"]
+        binary = Path(os.environ.get("PITH_EVAL_BINARY", ROOT / "pith"))
+        require(
+            hashlib.sha256(binary.read_bytes()).hexdigest() == doc["fast"]["binary_sha256"],
+            "rebuild or rerun evaluation",
+        )
+    gates = validate(doc)
+    print(json.dumps(gates, sort_keys=True))
+    if not all(gates.values()):
+        raise SystemExit("Unmet gates. No report published.")
+    if args.check:
+        require(doc.get("gates") == gates and REPORT.read_text() == render(doc), "stale report or gates")
+        return
+    doc["gates"] = gates
+    REPORT.write_text(render(doc))
+    SUMMARY.write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

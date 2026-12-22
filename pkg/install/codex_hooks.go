@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -19,20 +18,16 @@ const codexHookStatusMessage = "Pith: checking Bash command (managed by pith --h
 // CodexHookInstallResult describes the stable paths written by pith --hooks.
 type CodexHookInstallResult struct {
 	SettingsPath string
-	AdapterPath  string
+	AdapterPath  string // legacy path, used only to identify managed v3 hooks
 	BinaryPath   string
 	Backups      []string
 }
 
-// SetupCodexPreToolUseHook installs the current Pith executable and embedded
-// Codex adapter at stable user paths, then adds one PreToolUse/Bash handler.
+// SetupCodexPreToolUseHook installs the current binary and a Bash handler.
 // Codex trust is deliberately left to the user.
-func SetupCodexPreToolUseHook(adapter []byte) (CodexHookInstallResult, error) {
+func SetupCodexPreToolUseHook() (CodexHookInstallResult, error) {
 	if runtime.GOOS == "windows" {
 		return CodexHookInstallResult{}, errors.New("pith --hooks currently supports Linux and macOS only")
-	}
-	if len(adapter) == 0 {
-		return CodexHookInstallResult{}, errors.New("embedded Codex adapter is empty")
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -45,47 +40,16 @@ func SetupCodexPreToolUseHook(adapter []byte) (CodexHookInstallResult, error) {
 	if err != nil {
 		return CodexHookInstallResult{}, fmt.Errorf("resolve Pith executable: %w", err)
 	}
-	pythonExecutable, err := findCodexHookPython()
-	if err != nil {
-		return CodexHookInstallResult{}, err
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return CodexHookInstallResult{}, fmt.Errorf("locate user home: %w", err)
 	}
-	return setupCodexPreToolUseHookWithPython(home, executable, pythonExecutable, adapter)
+	return setupCodexPreToolUseHook(home, executable)
 }
 
-func setupCodexPreToolUseHook(home, sourceBinary string, adapter []byte) (result CodexHookInstallResult, returnErr error) {
-	return setupCodexPreToolUseHookWithPython(home, sourceBinary, filepath.Join(string(os.PathSeparator), "usr", "bin", "python3"), adapter)
-}
-
-func findCodexHookPython() (string, error) {
-	pythonExecutable, err := exec.LookPath("python3")
-	if err != nil {
-		return "", fmt.Errorf("find supported Python 3 interpreter: %w", err)
-	}
-	pythonExecutable, err = filepath.Abs(pythonExecutable)
-	if err != nil {
-		return "", fmt.Errorf("resolve supported Python 3 interpreter path: %w", err)
-	}
-	pythonExecutable, err = filepath.EvalSymlinks(pythonExecutable)
-	if err != nil {
-		return "", fmt.Errorf("resolve supported Python 3 interpreter: %w", err)
-	}
-	info, err := os.Stat(pythonExecutable)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-		return "", fmt.Errorf("supported Python 3 interpreter is unavailable or not executable: %s", pythonExecutable)
-	}
-	return pythonExecutable, nil
-}
-
-func setupCodexPreToolUseHookWithPython(home, sourceBinary, pythonExecutable string, adapter []byte) (result CodexHookInstallResult, returnErr error) {
+func setupCodexPreToolUseHook(home, sourceBinary string) (result CodexHookInstallResult, returnErr error) {
 	if runtime.GOOS == "windows" {
 		return CodexHookInstallResult{}, errors.New("pith --hooks currently supports Linux and macOS only")
-	}
-	if len(adapter) == 0 {
-		return CodexHookInstallResult{}, errors.New("Codex adapter is empty")
 	}
 	var err error
 	if home, err = filepath.Abs(home); err != nil {
@@ -93,9 +57,6 @@ func setupCodexPreToolUseHookWithPython(home, sourceBinary, pythonExecutable str
 	}
 	if !filepath.IsAbs(sourceBinary) {
 		return result, errors.New("Pith path must be absolute")
-	}
-	if !filepath.IsAbs(pythonExecutable) {
-		return result, errors.New("Python 3 interpreter path must be absolute")
 	}
 	binaryInfo, err := os.Stat(sourceBinary)
 	if err != nil || !binaryInfo.Mode().IsRegular() || binaryInfo.Mode().Perm()&0111 == 0 {
@@ -110,7 +71,7 @@ func setupCodexPreToolUseHookWithPython(home, sourceBinary, pythonExecutable str
 	result.AdapterPath = filepath.Join(home, ".pith", "hooks", "codex", "pre_tool_use_pith.py")
 	result.SettingsPath = filepath.Join(home, ".codex", "hooks.json")
 	for _, dir := range []string{
-		filepath.Dir(result.BinaryPath), filepath.Dir(result.AdapterPath), filepath.Dir(result.SettingsPath),
+		filepath.Dir(result.BinaryPath), filepath.Dir(result.SettingsPath),
 	} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return result, fmt.Errorf("create Codex hook directory %s: %w", dir, err)
@@ -131,7 +92,7 @@ func setupCodexPreToolUseHookWithPython(home, sourceBinary, pythonExecutable str
 	if err != nil {
 		return result, err
 	}
-	command := quotePOSIX(pythonExecutable) + " -I -S " + quotePOSIX(result.AdapterPath) + " --pith-binary " + quotePOSIX(result.BinaryPath)
+	command := quotePOSIX(result.BinaryPath) + " hook codex"
 	updatedSettings, err := withCodexPreToolUseHook(settings, command, result.AdapterPath, result.BinaryPath)
 	if err != nil {
 		return result, err
@@ -143,7 +104,6 @@ func setupCodexPreToolUseHookWithPython(home, sourceBinary, pythonExecutable str
 
 	changes := []desiredFile{
 		{path: result.BinaryPath, data: binaryData, mode: 0755},
-		{path: result.AdapterPath, data: adapter, mode: 0644},
 		{path: result.SettingsPath, data: updatedSettings, mode: settingsMode, snapshot: &snapshot},
 	}
 	result.Backups, err = applyFileTransaction(changes)
@@ -324,6 +284,12 @@ func applyFileTransactionWithHook(desired []desiredFile, beforeReplace func(stri
 				cleanupTemps()
 				return backups, errors.Join(append([]error{fmt.Errorf("sync backup directory for %s: %w", file.desired.path, err)}, rollback()...)...)
 			}
+		}
+	}
+	// Every prior version is durable before publishing the first change.
+	for _, file := range staged {
+		if !file.changed {
+			continue
 		}
 		if beforeReplace != nil {
 			if err := beforeReplace(file.desired.path); err != nil {
@@ -662,6 +628,9 @@ func withCodexPreToolUseHook(root map[string]json.RawMessage, command, adapterPa
 }
 
 func isManagedCodexCommand(command, adapterPath, binaryPath string) bool {
+	if command == quotePOSIX(binaryPath)+" hook codex" {
+		return true
+	}
 	suffix := " -I -S " + quotePOSIX(adapterPath) + " --pith-binary " + quotePOSIX(binaryPath)
 	if !strings.HasSuffix(command, suffix) {
 		return false

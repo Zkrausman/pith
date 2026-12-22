@@ -2,13 +2,14 @@ package anomaly
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-
-	_ "github.com/duckdb/duckdb-go/v2"
 )
 
 type Anomaly struct {
@@ -53,57 +54,58 @@ func DetectUnusualConsumption(db *sql.DB) ([]Anomaly, error) {
 	return anomalies, nil
 }
 
-// AuditOverseerLogs scans Overseer's DuckDB for behavioral anomalies.
+// AuditOverseerLogs streams JSONL directly so the CLI (including the hook)
+// needs no native DuckDB runtime or C toolchain.
 func AuditOverseerLogs(lookback time.Duration) ([]Anomaly, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
 	}
-	vaultPath := filepath.Join(home, ".overseer", "vault", "**", "*.jsonl")
-	// Use / for DuckDB
-	vaultPath = strings.ReplaceAll(vaultPath, "\\", "/")
-
-	db, err := sql.Open("duckdb", "")
+	root := filepath.Join(home, ".overseer", "vault")
+	since := time.Now().Add(-lookback)
+	var found []Anomaly
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.Type().IsRegular() || !strings.HasSuffix(path, ".jsonl") {
+			return nil
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		dec := json.NewDecoder(f)
+		for {
+			var row struct {
+				Timestamp        string
+				Project          string `json:"service_name"`
+				Model            string `json:"model_name"`
+				Prompt, Response string
+			}
+			if err := dec.Decode(&row); err == io.EOF {
+				return nil
+			} else if err != nil {
+				return err
+			}
+			stamp, err := time.Parse(time.RFC3339, row.Timestamp)
+			if err != nil {
+				stamp, err = time.Parse(time.DateTime, row.Timestamp)
+			}
+			if err != nil || !stamp.After(since) {
+				continue
+			}
+			for _, m := range []string{"As an AI model", "I am sorry", "I cannot fulfill", "internal error"} {
+				if strings.Contains(row.Response, m) {
+					found = append(found, Anomaly{Timestamp: stamp, Project: row.Project, Model: row.Model, Prompt: row.Prompt, Response: row.Response, Reason: "Lazy or unhelpful response marker detected.", Severity: "warning"})
+					break
+				}
+			}
+		}
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-
-	viewQuery := fmt.Sprintf("CREATE VIEW logs AS SELECT * FROM read_json_auto('%s', hive_partitioning := true)", vaultPath)
-	if _, err := db.Exec(viewQuery); err != nil {
 		return nil, fmt.Errorf("failed to load overseer vault: %w", err)
 	}
-
-	// 1. Heuristic: Hallucination/Lazy markers
-	lazyMarkers := []string{"As an AI model", "I am sorry", "I cannot fulfill", "internal error"}
-	var markersQuery strings.Builder
-	markersQuery.WriteString("SELECT timestamp, service_name, model_name, prompt, response FROM logs WHERE ")
-	for i, m := range lazyMarkers {
-		if i > 0 {
-			markersQuery.WriteString(" OR ")
-		}
-		markersQuery.WriteString(fmt.Sprintf("response LIKE '%%%s%%'", m))
-	}
-	markersQuery.WriteString(fmt.Sprintf(" AND timestamp::TIMESTAMP > now() - interval '%d minutes'", int(lookback.Minutes())))
-
-	rows, err := db.Query(markersQuery.String())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var anomalies []Anomaly
-	for rows.Next() {
-		var a Anomaly
-		var tsStr string
-		if err := rows.Scan(&tsStr, &a.Project, &a.Model, &a.Prompt, &a.Response); err != nil {
-			continue
-		}
-		a.Timestamp, _ = time.Parse(time.RFC3339, tsStr)
-		a.Reason = "Lazy or unhelpful response marker detected."
-		a.Severity = "warning"
-		anomalies = append(anomalies, a)
-	}
-
-	return anomalies, nil
+	return found, nil
 }

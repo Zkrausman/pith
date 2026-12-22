@@ -5,18 +5,29 @@
 
 `pith` is a high-performance CLI tool that intercepts terminal command outputs, compresses them, and filters out noise to save tokens for LLMs (like Claude Code, Gemini CLI, etc.).
 
-## 🚀 Features
-- **Zero-Overhead Proxy:** Fast Go-based binary for near-instant command interception.
-- **Smart Parsers:** 20+ specialized optimizers for common developer commands, now featuring **High Fidelity Parsing** for source code and test results.
-- **Reasoning Over Brevity Standard:** Built-in mandate that prioritizes comprehensive technical depth over brevity to prevent LLM intelligence loss.
-- **Configurable Storage:** Telemetry and configuration are stored locally under `~/.pith` by default (or `PITH_STORAGE_PATH` if set).
-- **Composite Commands:** Intelligent handling of shell-joined commands (e.g., `git status & git log`).
-- **Escape Hatch (`pith raw`):** Bypass parsers and truncation for complete captured output.
-- **Middle-Out Truncation:** Automatically keep the start and end of massive outputs, removing the redundant middle.
-- **Multi-LLM Integration:** Automated hook setup for Gemini CLI, Claude Code, Codex, and Pi. Antigravity integration is disabled pending a supported, reviewed implementation.
-- **Telemetry & Discovery:** Tracks exact token savings and identifies new optimization targets.
-- **Interactive Configuration:** Toggle parsers and adjust truncation limits via `pith config`.
-- **Interactive Dashboard:** Launch a local web-based analytics dashboard via `pith dashboard`.
+## Native Codex hook
+
+The v4 command path runs in a pure-Go binary. Build and preview a rewrite without installing anything.
+
+```bash
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o ./pith .
+./pith rewrite -- 'cd repo && GOTOOLCHAIN=local go test -race ./... && git status -sb'
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"git status; git diff"}}' | ./pith hook codex
+```
+
+The hook inserts `<absolute-pith-path> exec --` at eligible Bash command boundaries. It preserves the surrounding shell source. A producer in a pipe, an output file redirect, a mutating Git subcommand or a machine-readable status request stays with Bash. See the [Codex command policy and manual upgrade](integrations/codex/README.md#native-codex-pretooluse).
+
+For captured output, `pith exec` summarizes test and lint noise, groups native searches, outlines long source files and condenses Git output. It delivers native bytes unless the result including its footer saves at least 15% and 80 bytes. A terminal or `PITH_RAW=1` passes the command through directly.
+
+**Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Local SQLite aggregates use `PITH_STORAGE_PATH` or `~/.pith`. See [privacy and retention](PRIVACY.md).
+
+[Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command. The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
+
+## Other features
+
+- Use the existing CLI proxy, Pi completed-output transform, or hooks for Gemini CLI and Claude Code. Antigravity remains disabled.
+- Use `pith raw` for complete output through the legacy proxy. Use `pith config` for its parser preferences and truncation limits.
+- Inspect local token estimates with `pith gain` and `pith dashboard`. Native token estimates use a bounded BPE count. The benchmark uses full-text tokenization.
 
 ## 📦 Installation
 1. Download the matching asset from [Releases](https://github.com/Zkrausman/Pith/releases) and verify it with the release `checksums.txt`.
@@ -53,7 +64,7 @@ When a command returns thousands of lines (like a massive log file), Pith preven
 ### 4. Pi output provenance
 Pi transforms completed tool results only; Pith never reruns the original command. Host markers such as `[Showing lines 1-... of ... Full output: ...]` are preserved and reported as upstream truncation, including any safe host artifact reference. Pith's own omission markers say **minimized** and report omitted volume in the output text. Transform response `original*` and `retained*` fields count input and final rendered bytes/lines (newline-separated segments, including a trailing empty segment). `omitted*` is exact source omission and is zero when source correspondence is unknown (including parser prose or redaction). Parser markers additionally expose `parserNetReductionKnown` and net line/byte reduction, excluding the marker and redaction; these values are not source omission claims. Parser strategies describe rendered output, and only parsers that emit a minimization marker report that net reduction.
 
-Recognized failures, warnings, final test summaries, diffs, valid JSON values (objects, arrays, and scalars), and Git `status --porcelain`, `worktree list --porcelain`, and `rev-parse` output bypass minimization without an additional size cap. This conservative policy also protects bounded results above the normal compression threshold. Redaction is mandatory in the Pi hook and can reduce retained bytes without being minimization. Pith does not retain raw output by default; retrieve lost host output only through the existing host-provided artifact reference when one is present (Pith cannot restore output already lost upstream). Use `pith raw` when exact command output is required.
+Recognized failures, warnings, final test summaries, diffs, valid JSON values (objects, arrays, and scalars), and Git `status --porcelain`, `worktree list --porcelain`, and `rev-parse` output bypass minimization without an additional size cap. This conservative policy also protects bounded results above the normal compression threshold. Redaction is mandatory in the Pi hook and can reduce retained bytes without being minimization. The Pi transform does not retain raw output by default. Retrieve lost host output only through the existing host-provided artifact reference when one is present (Pith cannot restore output already lost upstream). Use `pith raw` when exact command output is required.
 
 ### ⚙️ Interactive Configuration (`pith config`)
 Pith features a modern, multi-page TUI built with **Bubble Tea** to manage your optimization engine. Use **`Tab`** to switch between the **Parsers** and **Settings** pages.
@@ -70,7 +81,7 @@ This page controls **Middle-Out Truncation** and analytics precision.
 | **`HeadLines`** | `100` | The number of lines to preserve at the **top** of the output. This ensures the LLM understands the command's setup, headers, or initial context. |
 | **`TailLines`** | `100` | The number of lines to preserve at the **bottom**. This is critical for capturing final results, exit codes, and error stack traces. |
 | **`USD/M Tokens`** | `3.00` | The cost rate (USD per 1 Million Input Tokens) used to calculate financial savings in the dashboard. Adjust this to match your preferred model (e.g., $3.00 for Claude 3.5 Sonnet). |
-| **`Heuristic`** | `4.00` | Average characters per token. This is used purely for estimation in analytics and does not affect the actual compression logic. |
+| **`Heuristic`** | `4.00` | Average characters per token for legacy analytics. Native `exec` uses BPE estimates. |
 
 ---
 
