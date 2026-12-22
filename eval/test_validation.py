@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 import report
+import reporters
+from fixtures import install_fixtures
 
 
 class GateTests(unittest.TestCase):
@@ -63,6 +65,77 @@ class GateTests(unittest.TestCase):
         self.d["fast"]["cases"]["outline"]["counts"]["v4"]["commandTokens"] += 1
         with self.assertRaises(ValueError):
             report.validate(self.d)
+
+    def test_comparator_is_optional(self):
+        self.d.pop("rtk", None)
+        self.d.pop("rtk_latency", None)
+        llm = self.d["llm"]
+        for key in ("rtk_version", "rtk_sha256"):
+            llm.pop(key, None)
+        for grades in llm["cases"].values():
+            grades.pop("rtk", None)
+        llm["scores"].pop("rtk", None)
+        llm["missed_fields"].pop("rtk", None)
+        llm["failures"] = 2 * llm["pairs"] - sum(llm["scores"].values())
+        self.assertTrue(all(report.validate(self.d).values()))
+        self.assertNotIn("RTK comparison", report.render(self.d))
+
+    def test_comparison_requires_same_control_and_binary(self):
+        if "rtk" not in self.d:
+            self.skipTest("receipt has no RTK comparison")
+        row = self.d["rtk"]["cases"]["go-debug"]
+        for obj, key, replacement in [
+            (row["counts"]["raw"], "bytes", 1),
+            (row, "eligible", False),
+            (row["counts"]["rtk"], "commandTokens", -1),
+            (self.d["rtk"], "exit_mismatches", ["unknown"]),
+            (self.d["rtk"], "workload_sha256", "0" * 64),
+            (self.d["rtk_latency"], "binary_sha256", "0" * 64),
+            (self.d["rtk_latency"], "n", 99999),
+            (self.d["llm"], "rtk_version", "rtk 0.0.0"),
+            (self.d["llm"]["scores"], "rtk", -1),
+            (self.d["llm"], "missed_fields", {"rtk": {"go-debug": ["unregistered-field"]}}),
+        ]:
+            with self.subTest(key=key):
+                old, obj[key] = obj[key], replacement
+                with self.assertRaises(ValueError):
+                    report.validate(self.d)
+                obj[key] = old
+
+    def test_structured_reporters_preserve_question_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, data = install_fixtures(Path(temp))
+            reporters.install_reporters(data)
+            events = [json.loads(s) for s in (data / "go-debug-go.json").read_text().splitlines()]
+            packages = [e for e in events if e["Action"] == "start"]
+            self.assertEqual(len(packages), 35)
+            self.assertTrue(
+                any(
+                    e["Package"] == "example.test/ledger/codec"
+                    and e.get("Test") == "TestRoundTrip/negative"
+                    and "codec_test.go:87: expected 1250, got 1205" in e.get("Output", "")
+                    for e in events
+                )
+            )
+            self.assertIn("ledger.go:47", (data / "go-warning-go.json.stderr").read_text())
+            vitest = json.loads((data / "vitest-fail-vitest.json").read_text())
+            self.assertEqual(vitest["numFailedTests"], 1)
+            self.assertIn("src/amount.test.ts:42:18", str(vitest["testResults"][-1]))
+            self.assertEqual(
+                json.loads((data / "vitest-pass-vitest.json").read_text())["numPassedTests"], 480
+            )
+            browser = json.loads((data / "browser-fail-npx.json").read_text())
+            self.assertEqual(browser["stats"]["expected"], 29)
+            failure = browser["suites"][-1]["specs"][-1]["tests"][0]
+            self.assertEqual(failure["projectName"], "chromium")
+            message = failure["results"][0]["error"]["message"]
+            for fact in ["getByTestId('order-total')", "$24.95", "$20.00", "tests/cart.spec.ts:97:32"]:
+                self.assertIn(fact, message)
+            issue = json.loads((data / "lint-golangci-lint.json").read_text())["Issues"][0]
+            self.assertEqual(issue["FromLinter"], "errcheck")
+            self.assertEqual(issue["Pos"]["Filename"], "internal/queue/retry.go")
+            self.assertEqual((issue["Pos"]["Line"], issue["Pos"]["Column"]), (73, 12))
+            self.assertIn("tests/test_invoice.py:71:", (data / "pytest-pytest.short").read_text())
 
 
 class PairReaderTests(unittest.TestCase):

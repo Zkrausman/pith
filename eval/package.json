@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "eval:fast": "python3 -B suite.py fast",
+    "eval:rtk": "python3 -B suite.py rtk",
     "eval:llm": "python3 -B suite.py llm",
     "eval:latency": "python3 -B latency.py",
     "eval:race": "python3 -B race.py",

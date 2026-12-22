@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Refreshed v4.1.0 dependencies and the configuration UI. Added a [matched RTK comparison](../../BENCHMARK_RESULTS.md#rtk-comparison) with independent exit checks, paired comprehension grading and alternating cold starts. The [native integration notes](concepts/native-codex-recovery.md) record the SQLite compatibility requirement and replay boundary.
 - Documented the v4.1.0 [native Codex execution and recovery](concepts/native-codex-recovery.md) path, its bounded local retention, private replay and separate manual cutover.
 
 ## 2026-10-07

@@ -1,17 +1,8 @@
 {
-  "busy_latency": {
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
-    "logical_cpus": 8,
-    "n": 500,
-    "p100_ms": 8.1322,
-    "p50_ms": 4.1392,
-    "p95_ms": 6.5746,
-    "p99_ms": 7.7796
-  },
   "fast": {
     "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
     "assertions": 162,
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
     "cases": {
       "branch": {
         "eligible": false,
@@ -1316,14 +1307,15 @@
     "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
     "promptfoo": "0.128.0",
     "recovered": 37,
-    "seconds": 11.716,
+    "seconds": 7.177,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base",
     "totals": {
       "legacy": 1333019,
       "raw": 1339196,
       "v4": 21448
-    }
+    },
+    "workload_sha256": "58aed46ea1067dd7dbc5e5404a0919d783dd4e13825f308247ae6713b7d0a146"
   },
   "gates": {
     "fidelity": true,
@@ -1334,69 +1326,94 @@
     "savings": true
   },
   "latency": {
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
     "logical_cpus": 8,
     "n": 500,
-    "p100_ms": 5.9344,
-    "p50_ms": 2.1173,
-    "p95_ms": 3.0339,
-    "p99_ms": 3.4481
+    "p100_ms": 9.4742,
+    "p50_ms": 2.6715,
+    "p95_ms": 3.5315,
+    "p99_ms": 5.5917
   },
   "llm": {
     "auth": "ChatGPT",
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
     "cases": {
       "browser-fail": {
         "raw": true,
+        "rtk": false,
         "v4": true
       },
       "catalog": {
         "raw": true,
+        "rtk": false,
         "v4": true
       },
       "checks-fail": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "diff": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "go-debug": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "go-warning": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "lint": {
         "raw": true,
+        "rtk": false,
         "v4": true
       },
       "log": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "outline": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "pytest": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "status": {
         "raw": true,
+        "rtk": true,
         "v4": true
       },
       "vitest-fail": {
         "raw": true,
+        "rtk": true,
         "v4": true
       }
     },
     "cli": "codex-cli 0.160.0",
-    "failures": 0,
+    "failures": 3,
+    "missed_fields": {
+      "rtk": {
+        "browser-fail": [
+          "browser"
+        ],
+        "catalog": [
+          "callers"
+        ],
+        "lint": [
+          "file_line"
+        ]
+      }
+    },
     "models": [
       "gpt-6.1-terra"
     ],
@@ -1404,27 +1421,30 @@
     "pairs": 12,
     "promptfoo": "0.128.0",
     "provider": "codex exec --sandbox read-only",
+    "rtk_sha256": "4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14",
+    "rtk_version": "rtk 1.4.0",
     "scores": {
       "raw": 12,
+      "rtk": 9,
       "v4": 12
     },
-    "seconds": 80.716,
+    "seconds": 98.342,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base"
   },
   "pinned_latency": {
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
     "logical_cpus": 1,
     "n": 500,
-    "p100_ms": 5.7305,
-    "p50_ms": 2.8856,
-    "p95_ms": 3.2961,
-    "p99_ms": 3.6974
+    "p100_ms": 3.5088,
+    "p50_ms": 1.8721,
+    "p95_ms": 2.8139,
+    "p99_ms": 3.2724
   },
   "race": {
     "arch": "amd64",
-    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
-    "go": "go1.26.8",
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
+    "go": "go1.27.5",
     "os": "linux",
     "packages": 17,
     "passed": 14,
@@ -1434,7 +1454,7 @@
     "all": {
       "count": 1405,
       "delivered": 728448,
-      "legacy": 1242909,
+      "legacy": 1243133,
       "output": 891428,
       "raw": 1226710,
       "reduced": 33,
@@ -1452,7 +1472,7 @@
     "eligible": {
       "count": 82,
       "delivered": 89818,
-      "legacy": 259160,
+      "legacy": 259188,
       "output": 252798,
       "raw": 256136,
       "reduced": 33,
@@ -1515,7 +1535,7 @@
     "go vet": {
       "count": 6,
       "delivered": 0,
-      "legacy": 195,
+      "legacy": 223,
       "output": 0,
       "raw": 142,
       "reduced": 0,
@@ -1524,7 +1544,7 @@
     "including_mixed": {
       "count": 539,
       "delivered": 469855,
-      "legacy": 753228,
+      "legacy": 753256,
       "output": 632835,
       "raw": 750204,
       "reduced": 33,
@@ -1551,7 +1571,7 @@
     "other": {
       "count": 866,
       "delivered": 258593,
-      "legacy": 489681,
+      "legacy": 489877,
       "output": 258593,
       "raw": 476506,
       "reduced": 0,
@@ -1568,10 +1588,1004 @@
     },
     "validation": {
       "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
-      "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+      "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
       "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
       "tiktoken": "0.14.0",
       "tokenizer": "o200k_base"
     }
+  },
+  "rtk": {
+    "assertions": 107,
+    "binary_sha256": "39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8",
+    "cases": {
+      "branch": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "browser-fail": {
+        "counts": {
+          "raw": {
+            "bytes": 2740,
+            "commandTokens": 9,
+            "exit": 1,
+            "outputTokens": 950,
+            "tokens": 959
+          },
+          "rtk": {
+            "bytes": 324,
+            "commandTokens": 9,
+            "exit": 1,
+            "outputTokens": 102,
+            "tokens": 111
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "browser-pass": {
+        "counts": {
+          "raw": {
+            "bytes": 2531,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 898,
+            "tokens": 901
+          },
+          "rtk": {
+            "bytes": 33,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 15,
+            "tokens": 19
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "bundle": {
+        "counts": {
+          "raw": {
+            "bytes": 1100051,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 751051,
+            "tokens": 751054
+          },
+          "rtk": {
+            "bytes": 1100051,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 751051,
+            "tokens": 751056
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "catalog": {
+        "counts": {
+          "raw": {
+            "bytes": 25797,
+            "commandTokens": 19,
+            "exit": 0,
+            "outputTokens": 7495,
+            "tokens": 7514
+          },
+          "rtk": {
+            "bytes": 20675,
+            "commandTokens": 21,
+            "exit": 0,
+            "outputTokens": 6011,
+            "tokens": 6032
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "chain-env": {
+        "counts": {
+          "raw": {
+            "bytes": 68522,
+            "commandTokens": 25,
+            "exit": 0,
+            "outputTokens": 25365,
+            "tokens": 25390
+          },
+          "rtk": {
+            "bytes": 316,
+            "commandTokens": 29,
+            "exit": 0,
+            "outputTokens": 136,
+            "tokens": 165
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-grep": {
+        "counts": {
+          "raw": {
+            "bytes": 68275,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 25248,
+            "tokens": 25264
+          },
+          "rtk": {
+            "bytes": 70,
+            "commandTokens": 20,
+            "exit": 0,
+            "outputTokens": 19,
+            "tokens": 39
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-or": {
+        "counts": {
+          "raw": {
+            "bytes": 68240,
+            "commandTokens": 14,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25254
+          },
+          "rtk": {
+            "bytes": 35,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 11,
+            "tokens": 27
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-pipe": {
+        "counts": {
+          "raw": {
+            "bytes": 4,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 2,
+            "tokens": 13
+          },
+          "rtk": {
+            "bytes": 4,
+            "commandTokens": 13,
+            "exit": 0,
+            "outputTokens": 2,
+            "tokens": 15
+          }
+        },
+        "eligible": false,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-quoted": {
+        "counts": {
+          "raw": {
+            "bytes": 67882,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 13735,
+            "tokens": 13747
+          },
+          "rtk": {
+            "bytes": 64837,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 12417,
+            "tokens": 12433
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-read": {
+        "counts": {
+          "raw": {
+            "bytes": 415162,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 126987,
+            "tokens": 126995
+          },
+          "rtk": {
+            "bytes": 415162,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 126987,
+            "tokens": 126999
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-redirect": {
+        "counts": {
+          "raw": {
+            "bytes": 74011,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 26346,
+            "tokens": 26358
+          },
+          "rtk": {
+            "bytes": 5806,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 1117,
+            "tokens": 1133
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-search": {
+        "counts": {
+          "raw": {
+            "bytes": 34410,
+            "commandTokens": 18,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10398
+          },
+          "rtk": {
+            "bytes": 20752,
+            "commandTokens": 22,
+            "exit": 0,
+            "outputTokens": 6324,
+            "tokens": 6346
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "chain-status": {
+        "counts": {
+          "raw": {
+            "bytes": 60376,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 26456,
+            "tokens": 26464
+          },
+          "rtk": {
+            "bytes": 8232,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 3518,
+            "tokens": 3530
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "chains",
+        "rtk_wrapped": true
+      },
+      "checks-fail": {
+        "counts": {
+          "raw": {
+            "bytes": 2732,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 976,
+            "tokens": 981
+          },
+          "rtk": {
+            "bytes": 132,
+            "commandTokens": 7,
+            "exit": 1,
+            "outputTokens": 43,
+            "tokens": 50
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "checks-pass": {
+        "counts": {
+          "raw": {
+            "bytes": 2678,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 960,
+            "tokens": 965
+          },
+          "rtk": {
+            "bytes": 56,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 22,
+            "tokens": 29
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "clean": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "diff": {
+        "counts": {
+          "raw": {
+            "bytes": 59653,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 26213,
+            "tokens": 26218
+          },
+          "rtk": {
+            "bytes": 7951,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 3393,
+            "tokens": 3400
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "find-delete": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "gh-json": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "go-debug": {
+        "counts": {
+          "raw": {
+            "bytes": 58410,
+            "commandTokens": 10,
+            "exit": 1,
+            "outputTokens": 21587,
+            "tokens": 21597
+          },
+          "rtk": {
+            "bytes": 342,
+            "commandTokens": 12,
+            "exit": 1,
+            "outputTokens": 122,
+            "tokens": 134
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "go-failure": {
+        "counts": {
+          "raw": {
+            "bytes": 2863,
+            "commandTokens": 4,
+            "exit": 1,
+            "outputTokens": 913,
+            "tokens": 917
+          },
+          "rtk": {
+            "bytes": 342,
+            "commandTokens": 6,
+            "exit": 1,
+            "outputTokens": 120,
+            "tokens": 126
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "go-json": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "go-verbose": {
+        "counts": {
+          "raw": {
+            "bytes": 68240,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 25240,
+            "tokens": 25246
+          },
+          "rtk": {
+            "bytes": 35,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 11,
+            "tokens": 19
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "go-vet": {
+        "counts": {
+          "raw": {
+            "bytes": 2566,
+            "commandTokens": 4,
+            "exit": 1,
+            "outputTokens": 813,
+            "tokens": 817
+          },
+          "rtk": {
+            "bytes": 109,
+            "commandTokens": 6,
+            "exit": 1,
+            "outputTokens": 42,
+            "tokens": 48
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "go-warning": {
+        "counts": {
+          "raw": {
+            "bytes": 20660,
+            "commandTokens": 10,
+            "exit": 0,
+            "outputTokens": 7616,
+            "tokens": 7626
+          },
+          "rtk": {
+            "bytes": 223,
+            "commandTokens": 12,
+            "exit": 0,
+            "outputTokens": 55,
+            "tokens": 67
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "go-write": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "gotestsum": {
+        "counts": {
+          "raw": {
+            "bytes": 30733,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 11369,
+            "tokens": 11375
+          },
+          "rtk": {
+            "bytes": 30733,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 11369,
+            "tokens": 11375
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": false
+      },
+      "grep": {
+        "counts": {
+          "raw": {
+            "bytes": 34410,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 10380,
+            "tokens": 10391
+          },
+          "rtk": {
+            "bytes": 20752,
+            "commandTokens": 13,
+            "exit": 0,
+            "outputTokens": 6324,
+            "tokens": 6337
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "lint": {
+        "counts": {
+          "raw": {
+            "bytes": 11000,
+            "commandTokens": 8,
+            "exit": 1,
+            "outputTokens": 2667,
+            "tokens": 2675
+          },
+          "rtk": {
+            "bytes": 133,
+            "commandTokens": 10,
+            "exit": 0,
+            "outputTokens": 45,
+            "tokens": 55
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "lock": {
+        "counts": {
+          "raw": {
+            "bytes": 409391,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 125881,
+            "tokens": 125885
+          },
+          "rtk": {
+            "bytes": 409391,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 125881,
+            "tokens": 125887
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "log": {
+        "counts": {
+          "raw": {
+            "bytes": 7329,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 2286,
+            "tokens": 2293
+          },
+          "rtk": {
+            "bytes": 4284,
+            "commandTokens": 9,
+            "exit": 0,
+            "outputTokens": 968,
+            "tokens": 977
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "log-stat": {
+        "counts": {
+          "raw": {
+            "bytes": 1303,
+            "commandTokens": 9,
+            "exit": 0,
+            "outputTokens": 393,
+            "tokens": 402
+          },
+          "rtk": {
+            "bytes": 1303,
+            "commandTokens": 11,
+            "exit": 0,
+            "outputTokens": 393,
+            "tokens": 404
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "minified": {
+        "counts": {
+          "raw": {
+            "bytes": 12009,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 8004,
+            "tokens": 8008
+          },
+          "rtk": {
+            "bytes": 12009,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 8004,
+            "tokens": 8010
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "npm-fail": {
+        "counts": {
+          "raw": {
+            "bytes": 1985,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 610
+          },
+          "rtk": {
+            "bytes": 1985,
+            "commandTokens": 7,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 612
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "npm-pass": {
+        "counts": {
+          "raw": {
+            "bytes": 1885,
+            "commandTokens": 2,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 567
+          },
+          "rtk": {
+            "bytes": 1885,
+            "commandTokens": 2,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 567
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": false
+      },
+      "nul": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "outline": {
+        "counts": {
+          "raw": {
+            "bytes": 60553,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 11449,
+            "tokens": 11452
+          },
+          "rtk": {
+            "bytes": 60553,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 11449,
+            "tokens": 11454
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "patch": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "porcelain": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "push": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      },
+      "pytest": {
+        "counts": {
+          "raw": {
+            "bytes": 4855,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 1505,
+            "tokens": 1510
+          },
+          "rtk": {
+            "bytes": 209,
+            "commandTokens": 7,
+            "exit": 1,
+            "outputTokens": 64,
+            "tokens": 71
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "reset": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "revision": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "rm": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": false
+      },
+      "search": {
+        "counts": {
+          "raw": {
+            "bytes": 34797,
+            "commandTokens": 14,
+            "exit": 0,
+            "outputTokens": 10495,
+            "tokens": 10509
+          },
+          "rtk": {
+            "bytes": 20697,
+            "commandTokens": 16,
+            "exit": 0,
+            "outputTokens": 6298,
+            "tokens": 6314
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "search-none": {
+        "counts": {
+          "raw": {
+            "bytes": 0,
+            "commandTokens": 12,
+            "exit": 1,
+            "outputTokens": 0,
+            "tokens": 12
+          },
+          "rtk": {
+            "bytes": 0,
+            "commandTokens": 14,
+            "exit": 1,
+            "outputTokens": 0,
+            "tokens": 14
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "short-status": {
+        "counts": {
+          "raw": {
+            "bytes": 282,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 132
+          },
+          "rtk": {
+            "bytes": 281,
+            "commandTokens": 9,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 134
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "show": {
+        "counts": {
+          "raw": {
+            "bytes": 59475,
+            "commandTokens": 6,
+            "exit": 0,
+            "outputTokens": 26169,
+            "tokens": 26175
+          },
+          "rtk": {
+            "bytes": 7733,
+            "commandTokens": 8,
+            "exit": 0,
+            "outputTokens": 3323,
+            "tokens": 3331
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "small": {
+        "counts": {
+          "raw": {
+            "bytes": 5771,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 1106,
+            "tokens": 1109
+          },
+          "rtk": {
+            "bytes": 5771,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 1106,
+            "tokens": 1111
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "reads",
+        "rtk_wrapped": true
+      },
+      "status": {
+        "counts": {
+          "raw": {
+            "bytes": 723,
+            "commandTokens": 5,
+            "exit": 0,
+            "outputTokens": 243,
+            "tokens": 248
+          },
+          "rtk": {
+            "bytes": 281,
+            "commandTokens": 7,
+            "exit": 0,
+            "outputTokens": 125,
+            "tokens": 132
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "git",
+        "rtk_wrapped": true
+      },
+      "vitest-fail": {
+        "counts": {
+          "raw": {
+            "bytes": 1985,
+            "commandTokens": 5,
+            "exit": 1,
+            "outputTokens": 605,
+            "tokens": 610
+          },
+          "rtk": {
+            "bytes": 184,
+            "commandTokens": 4,
+            "exit": 1,
+            "outputTokens": 63,
+            "tokens": 67
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "vitest-pass": {
+        "counts": {
+          "raw": {
+            "bytes": 1885,
+            "commandTokens": 3,
+            "exit": 0,
+            "outputTokens": 565,
+            "tokens": 568
+          },
+          "rtk": {
+            "bytes": 20,
+            "commandTokens": 4,
+            "exit": 0,
+            "outputTokens": 8,
+            "tokens": 12
+          }
+        },
+        "eligible": true,
+        "executed": true,
+        "group": "tests",
+        "rtk_wrapped": true
+      },
+      "worktrees": {
+        "eligible": false,
+        "executed": false,
+        "group": "safety",
+        "rtk_wrapped": true
+      }
+    },
+    "exit_mismatches": [
+      "lint"
+    ],
+    "failures": 1,
+    "promptfoo": "0.128.0",
+    "rtk_sha256": "4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14",
+    "rtk_version": "rtk 1.4.0",
+    "seconds": 3.599,
+    "tiktoken": "0.14.0",
+    "tokenizer": "o200k_base",
+    "totals": {
+      "raw": 1339196,
+      "rtk": 1088627
+    },
+    "workload_sha256": "58aed46ea1067dd7dbc5e5404a0919d783dd4e13825f308247ae6713b7d0a146"
+  },
+  "rtk_latency": {
+    "binary_sha256": "4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14",
+    "logical_cpus": 8,
+    "n": 500,
+    "p100_ms": 32.4106,
+    "p50_ms": 12.5859,
+    "p95_ms": 16.7755,
+    "p99_ms": 21.552
   }
 }

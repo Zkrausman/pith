@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run real Promptfoo providers in temporary, isolated homes. No paid keys."""
 
+import argparse
 import dataclasses
 import hashlib
 import json
@@ -8,7 +9,6 @@ import os
 import shutil
 import socketserver
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -41,6 +41,9 @@ def clean_env(root):
         "LC_ALL": "C.UTF-8",
         "XDG_CONFIG_HOME": str(root / "config"),
         "XDG_CACHE_HOME": str(root / "cache"),
+        "XDG_DATA_HOME": str(root / "data"),
+        "RTK_TELEMETRY_DISABLED": "1",
+        "DO_NOT_TRACK": "1",
         "PITH_STORAGE_PATH": str(root / "db"),
         "PITH_STORAGE": str(root / "db"),
         "PITH_TEE_DIR": str(root / "tee"),
@@ -56,18 +59,29 @@ def clean_env(root):
 
 
 class Matrix:
-    def __init__(self, root, enc):
+    def __init__(self, root, enc, compare_rtk=False):
         self.root = root
         self.cases = {c.id: c for c in cases()}
         self.locks = {key: threading.Lock() for key in self.cases}
         self.bins, self.data = install_fixtures(root)
+        self.hooks = {
+            "legacy": ["python3", "-I", "-S", ADAPTER, "--pith-binary", OLD],
+            "v4": [BINARY, "hook", "codex"],
+        }
+        self.rtk_metadata = {}
+        if compare_rtk:
+            from reporters import install_reporters, rtk_info
+
+            binary, self.rtk_metadata = rtk_info(root, clean_env(root))
+            self.hooks["rtk"] = [binary, "hook", "codex"]
+            install_reporters(self.data)
         self.enc = enc
         self.records = {}
         dump(root / "cases.json", {k: dataclasses.asdict(c) for k, c in self.cases.items()})
 
     def run(self, ident, arm):
         with self.locks[ident]:
-            if arm not in ARMS:
+            if arm != "raw" and arm not in self.hooks:
                 raise ValueError("unknown arm")
             if (ident, "raw") not in self.records:
                 self.records[ident, "raw"] = self.execute(self.cases[ident], "raw")
@@ -93,7 +107,12 @@ class Matrix:
             "timeout_ms": 61000,
             "description": "synthetic fixture",
         }
-        payload = {"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_input": tool}
+        payload = {
+            "tool_name": "Bash",
+            "hook_event_name": "PreToolUse",
+            "permission_mode": "default",
+            "tool_input": tool,
+        }
         r = {
             "id": c.id,
             "arm": arm,
@@ -106,13 +125,8 @@ class Matrix:
         }
         command = c.command
         if arm != "raw":
-            argv = (
-                [BINARY, "hook", "codex"]
-                if arm == "v4"
-                else ["python3", "-I", "-S", ADAPTER, "--pith-binary", OLD]
-            )
             p = subprocess.run(
-                argv,
+                self.hooks[arm],
                 cwd=self.root,
                 env=env,
                 input=json.dumps(payload).encode(),
@@ -120,10 +134,13 @@ class Matrix:
                 check=True,
                 timeout=15,
             )
-            reply = json.loads(p.stdout)["hookSpecificOutput"]
-            r["eventValid"] = (
-                reply["hookEventName"] == "PreToolUse" and reply["permissionDecision"] == "allow"
-            )
+            # RTK signals an unmodified command by returning no JSON.
+            reply = {}
+            if arm != "rtk" or p.stdout.strip():
+                reply = json.loads(p.stdout)["hookSpecificOutput"]
+                r["eventValid"] = (
+                    reply["hookEventName"] == "PreToolUse" and reply["permissionDecision"] == "allow"
+                )
             if "updatedInput" in reply:
                 r["wrapped"] = True
                 updated = reply["updatedInput"]
@@ -146,6 +163,16 @@ class Matrix:
             timeout=30,
         )
         (directory / (arm + ".out")).write_bytes(p.stdout)
+        if arm == "rtk" and any(
+            marker in p.stdout
+            for marker in (
+                b"missing synthetic capture",
+                b"JSON parse failed",
+                b"No tests found",
+                b"[RTK:PASSTHROUGH]",
+            )
+        ):
+            raise RuntimeError("unsupported runner format for " + c.id)
         raw = (directory / "raw.out").read_bytes()
         count = self.enc.encode_ordinary
         ct, ot = len(count(command)), len(count(p.stdout.decode("utf8")))
@@ -172,7 +199,7 @@ class Request(socketserver.StreamRequestHandler):
         req = json.loads(self.rfile.readline(2048))
         try:
             data = self.server.matrix.run(req["id"], req["arm"])
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as e:
             data = {"id": req["id"], "arm": req["arm"], "error": f"{type(e).__name__}: {e}"}
         self.wfile.write(json.dumps(data).encode() + b"\n")
 
@@ -229,11 +256,12 @@ def promptfoo(root, env, ids, providers, assertion, jobs):
     return data
 
 
-def summarize_fast(matrix, data):
+def summarize_fast(matrix, data, arms):
     stats = data["stats"]
     if stats["tokenUsage"]["total"] != 0:
         raise RuntimeError("unexpected model provider in deterministic suite")
     by_case = {}
+    exit_mismatches = []
     for item in data["results"]:
         receipt = item["response"]["output"]
         if isinstance(receipt, str):
@@ -245,48 +273,64 @@ def summarize_fast(matrix, data):
             or item["vars"]["caseId"] != ident
         ):
             raise RuntimeError("arm/receipt mismatch")
+        if "rtk" in arms and not item["success"]:
+            # Exit differences are measured outcomes of the comparator. A
+            # broken fixture or any other assertion still aborts publication.
+            if arm != "rtk" or item["gradingResult"]["reason"] != "exit code mismatch":
+                raise RuntimeError("invalid comparison: " + ident)
+            exit_mismatches.append(ident)
         by_case.setdefault(ident, {})[arm] = receipt
     rows = {}
+    workload = hashlib.sha256()
     for ident, c in matrix.cases.items():
-        if set(by_case[ident]) != set(ARMS):
+        if set(by_case[ident]) != set(arms):
             raise RuntimeError("missing arm")
         row = {
             "group": c.group,
             "executed": c.execute,
             "eligible": c.execute and c.wraps > 0,
-            "v4_wrapped": by_case[ident]["v4"]["wrapped"],
-            "legacy_wrapped": by_case[ident]["legacy"]["wrapped"],
+            **{arm + "_wrapped": by_case[ident][arm]["wrapped"] for arm in arms if arm != "raw"},
         }
+        workload.update(json.dumps(dataclasses.asdict(c), sort_keys=True).encode())
         if c.execute:
+            workload.update(hashlib.sha256((matrix.root / ident / "raw.out").read_bytes()).digest())
             row["counts"] = {
                 arm: {
                     k: by_case[ident][arm][k]
                     for k in ("tokens", "commandTokens", "outputTokens", "exit", "bytes")
                 }
-                for arm in ARMS
+                for arm in arms
             }
         rows[ident] = row
-    totals = {a: sum(r["counts"][a]["tokens"] for r in rows.values() if r["eligible"]) for a in ARMS}
-    return {
+    totals = {a: sum(r["counts"][a]["tokens"] for r in rows.values() if r["eligible"]) for a in arms}
+    result = {
         "cases": rows,
+        "workload_sha256": workload.hexdigest(),
         "totals": totals,
         "assertions": stats["successes"],
         "failures": stats["failures"],
-        "recovered": sum(c.tee for c in matrix.cases.values()) if not stats["failures"] else None,
-        "legacy_sha256": hashlib.sha256(OLD.read_bytes()).hexdigest(),
-        "adapter_sha256": hashlib.sha256(ADAPTER.read_bytes()).hexdigest(),
     }
+    if "legacy" in arms:
+        result.update(
+            recovered=sum(c.tee for c in matrix.cases.values()) if not stats["failures"] else None,
+            legacy_sha256=hashlib.sha256(OLD.read_bytes()).hexdigest(),
+            adapter_sha256=hashlib.sha256(ADAPTER.read_bytes()).hexdigest(),
+        )
+    if "rtk" in arms:
+        result["exit_mismatches"] = sorted(exit_mismatches)
+    return result
 
 
-def run(track, root):
+def run(track, root, compare_rtk):
     env = clean_env(root)
-    if track == "fast":
-        if (
+    matrix = Matrix(root, tiktoken.get_encoding("o200k_base"), compare_rtk)
+    if track in ("fast", "rtk"):
+        arms = ("raw", "rtk") if compare_rtk else ARMS
+        if track == "fast" and (
             subprocess.check_output([OLD, "version"], cwd=root, env=env, stderr=subprocess.STDOUT).strip()
             != b"Pith v3.5.1"
         ):
             raise RuntimeError("the second arm requires the installed v3.5.1 binary")
-        matrix = Matrix(root, tiktoken.get_encoding("o200k_base"))
         env["PITH_EVAL_SOCKET"] = str(root / "eval.sock")
         with Service(env["PITH_EVAL_SOCKET"], Request) as server:
             server.matrix = matrix
@@ -294,21 +338,26 @@ def run(track, root):
             try:
                 providers = [
                     {"id": f"file://{HERE / 'provider.cjs'}", "label": a, "config": {"arm": a}}
-                    for a in ARMS
+                    for a in arms
                 ]
                 data = promptfoo(root, env, matrix.cases, providers, "assert.cjs", 8)
             finally:
                 server.shutdown()
-        return summarize_fast(matrix, data)
+        return summarize_fast(matrix, data, arms) | matrix.rtk_metadata
     from tasks import paired_eval
 
-    return paired_eval(Matrix(root, tiktoken.get_encoding("o200k_base")), env, HOME, promptfoo)
+    arms = ("raw", "v4", "rtk") if compare_rtk else ("raw", "v4")
+    return paired_eval(matrix, env, HOME, promptfoo, arms) | matrix.rtk_metadata
 
 
 def main():
-    track = sys.argv[1]
-    if track not in ("fast", "llm"):
-        raise SystemExit("select fast or llm")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("track", choices=("fast", "llm", "rtk"))
+    parser.add_argument("--rtk", action="store_true", help="include the optional RTK comprehension arm")
+    args = parser.parse_args()
+    track = args.track
+    if args.rtk and track != "llm":
+        parser.error("--rtk applies only to the llm track")
     os.umask(0o077)
     if not PROMPTFOO or not BINARY.is_file():
         raise SystemExit("build ./pith and put Promptfoo 0.128.0 on PATH")
@@ -331,7 +380,7 @@ def main():
             )
         if version != "0.128.0":
             raise SystemExit("expected Promptfoo 0.128.0")
-        result = run(track, root)
+        result = run(track, root, args.rtk or track == "rtk")
         result.update(
             seconds=round(time.monotonic() - started, 3),
             promptfoo=version,
@@ -346,6 +395,8 @@ def main():
     doc[track] = result
     dump(output, doc)
     if track == "fast" and (result["failures"] or result["seconds"] >= 15):
+        raise SystemExit(1)
+    if track == "rtk" and result["failures"] != len(result["exit_mismatches"]):
         raise SystemExit(1)
     if track == "llm" and result["scores"]["v4"] < result["scores"]["raw"]:
         raise SystemExit(1)

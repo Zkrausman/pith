@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const [arm, id] = process.argv.slice(2);
-if (!['raw', 'v4'].includes(arm) || !/^[a-z0-9-]+$/.test(id)) throw Error('invalid task');
+if (!['raw', 'v4', 'rtk'].includes(arm) || !/^[a-z0-9-]+$/.test(id)) throw Error('invalid task');
 const root = process.env.PITH_EVAL_RUN;
 const env = {};
 for (const k of [

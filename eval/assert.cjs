@@ -12,7 +12,7 @@ module.exports = (out, context) => {
   const check = (ok, why) => {
     if (!ok) errors.push(why);
   };
-  check(r.id === c.id && ['raw', 'legacy', 'v4'].includes(r.arm), 'wrong case or arm');
+  check(r.id === c.id && ['raw', 'legacy', 'v4', 'rtk'].includes(r.arm), 'wrong case or arm');
   if (r.error) return { pass: false, score: 0, reason: r.error };
   const v4 = r.arm === 'v4';
   check(r.eventValid && r.optionsPreserved, 'invalid hook protocol or lost tool options');
@@ -27,8 +27,13 @@ module.exports = (out, context) => {
     check(r.exit === c.exit && r.exit === r.rawExit, 'exit code mismatch');
     check(r.rawLines >= c.min_lines, 'fixture shorter than specified');
     check(r.bytes === data.length && r.rawBytes === raw.length, 'byte count mismatch');
-    for (const fact of c.keep) check(s.includes(fact), 'lost required evidence: ' + fact.slice(0, 80));
-    if (c.exact || r.arm === 'raw') check(data.equals(raw), 'byte-exact case changed');
+    // RTK has its own output contract. Compare its protocol, exit status,
+    // pipeline count and costs here. Use the same exact JSON grader for all
+    // arms in the separate comprehension evaluation.
+    if (r.arm !== 'rtk') {
+      for (const fact of c.keep) check(s.includes(fact), 'lost required evidence: ' + fact.slice(0, 80));
+      if (c.exact || r.arm === 'raw') check(data.equals(raw), 'byte-exact case changed');
+    }
     if (c.id === 'chain-pipe') check(s === '406\n', 'wrong producer count');
     if (c.id === 'bundle') check(raw.length >= 1100000, 'bundle too small');
     if (v4) {

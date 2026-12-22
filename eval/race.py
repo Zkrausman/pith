@@ -20,12 +20,17 @@ def main():
     receipt.pop("race", None)
     OUTPUT.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
     cache = json.loads(
-        subprocess.check_output(["go", "env", "-json", "GOPATH", "GOCACHE", "GOMODCACHE"], cwd=ROOT)
+        subprocess.check_output(
+            ["go", "env", "-json", "GOPATH", "GOCACHE", "GOMODCACHE", "GOROOT"], cwd=ROOT
+        )
     )
+    # Keep the toolchain selected by go.mod even when the system go launcher
+    # defaults to an older version and the temporary home has no Go settings.
+    go_bin = Path(cache.pop("GOROOT")) / "bin"
     with tempfile.TemporaryDirectory(prefix="pith-race-") as home:
         env = {
             **cache,
-            "PATH": os.environ["PATH"],
+            "PATH": str(go_bin) + os.pathsep + os.environ["PATH"],
             "HOME": home,
             "PITH_STORAGE_PATH": home + "/db",
             "PITH_TEE_DIR": home + "/tee",

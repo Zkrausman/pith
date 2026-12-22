@@ -143,7 +143,7 @@ def schema_for(value):
     return {"type": "integer" if isinstance(value, int) else "string"}
 
 
-def paired_eval(matrix, env, home, promptfoo):
+def paired_eval(matrix, env, home, promptfoo, arms):
     from suite import HERE, dump
 
     root = matrix.root
@@ -168,10 +168,15 @@ def paired_eval(matrix, env, home, promptfoo):
         raise RuntimeError("synthetic worktree differs from the status answer key")
     for ident, (question, answer) in TASKS.items():
         expected[ident] = {}
-        for arm in ("raw", "v4"):
+        for arm in arms:
             r = matrix.run(ident, arm)
-            if r["exit"] != matrix.cases[ident].exit or (
-                arm == "v4" and (not r["wrapped"] or r["bytes"] >= r["rawBytes"])
+            # The separate RTK comparison reports exit mismatches directly.
+            # Grade the evidence the user actually received in that case too.
+            if (
+                (arm != "rtk" and r["exit"] != matrix.cases[ident].exit)
+                or (arm == "v4" and (not r["wrapped"] or r["bytes"] >= r["rawBytes"]))
+                or r["exit"] not in (0, 1)
+                or not r["bytes"]
             ):
                 raise RuntimeError("invalid evidence for " + ident)
             data = (root / ident / (arm + ".out")).read_text()
@@ -198,13 +203,12 @@ def paired_eval(matrix, env, home, promptfoo):
             )
             dump(root / f"{ident}-{arm}.task", {"prompt": prompt, "schema": schema})
     dump(root / "expected.json", expected)
-    providers = [
-        {"id": f'exec: node "{HERE / "codex_cli_provider.cjs"}" {a}', "label": a} for a in ("raw", "v4")
-    ]
+    providers = [{"id": f'exec: node "{HERE / "codex_cli_provider.cjs"}" {a}', "label": a} for a in arms]
     data = promptfoo(root, env, TASKS, providers, "grade.cjs", 2)
     models = set()
-    scores = {"raw": 0, "v4": 0}
+    scores = dict.fromkeys(arms, 0)
     rows = {k: {} for k in TASKS}
+    missed_fields = {}
     for item in data["results"]:
         name = item["vars"]["caseId"]
         arm = item["provider"]["label"]
@@ -213,8 +217,15 @@ def paired_eval(matrix, env, home, promptfoo):
         models.add(json.loads((root / f"{name}-{arm}.completed").read_text())["model"])
         rows[name][arm] = bool(item["success"])
         scores[arm] += int(item["success"])
+        if not item["success"]:
+            # Publish only field names from the public key, never model text.
+            reason = item["gradingResult"]["reason"]
+            wrong = reason.removeprefix("schema or fields: ").split(", ")
+            fields = sorted(set(wrong).intersection(TASKS[name][1]))
+            missed_fields.setdefault(arm, {})[name] = fields or ["schema"]
     return {
         "cases": rows,
+        "missed_fields": missed_fields,
         "models": sorted(models),
         "scores": scores,
         "pairs": len(TASKS),

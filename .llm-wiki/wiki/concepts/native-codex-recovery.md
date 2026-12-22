@@ -6,4 +6,8 @@ Only the native execution path can promise recovery. The child writes to a singl
 
 Use [the evaluation guide](../../../eval/README.md) for real Promptfoo comparisons and [the report](../../../BENCHMARK_RESULTS.md) for denominators. Mixed historical outputs cannot reliably be split across Bash segments. Replay never executes recorded commands and leaves mixed output untouched while charging wrapper cost.
 
+The optional RTK comparison uses `permission_mode=default` and provides structured runner formats on request. The comparison must have the same raw workload digest, exit statuses and token counts as the primary suite. Compare both individual cases and total token volume because the large generated file reads carry disproportionate weight. Keep RTK out of private replay.
+
+Build with the toolchain selected by `go.mod`. Update `modernc.org/sqlite` and its exact `modernc.org/libc` dependency together as documented in [third-party notices](../../../THIRD_PARTY_NOTICES.md). Rebuild before repeating all six gates. The configuration UI uses Bubble Tea v2 key presses and paste messages. A first explicit save creates the private settings directory.
+
 The [manual migration](../../../scripts/cutover_codex_hook.sh) requires matching validation fingerprints, an identified legacy hook and 26 managed rules. It backs up the executable, hooks and default rules before replacement. Trust, activation, release and publication remain separate decisions.

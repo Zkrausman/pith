@@ -8,7 +8,7 @@ python3 -B eval/report.py --check
 
 ## Prepare a local run
 
-Use Linux, Bash, Git, ripgrep, grep, Go 1.26, a race-capable C toolchain, Python 3.11 or later, Node.js 24 and npm. The measured executable is pure Go. The race detector separately requires CGo. Keep the original v3.5.1 installation in place for the comparison. Track 1 uses `~/.pith/bin/pith` and `~/.pith/hooks/codex/pre_tool_use_pith.py` read-only. Track 2 needs Codex CLI with a ChatGPT login. Confirm that `codex login status` reports ChatGPT.
+Use Linux, Bash, Git, ripgrep, grep, Go 1.27.5, a race-capable C toolchain, Python 3.11 or later, Node.js 24 and npm. The measured executable is pure Go. The race detector separately requires CGo. Keep the original v3.5.1 installation in place for the comparison. Track 1 uses `~/.pith/bin/pith` and `~/.pith/hooks/codex/pre_tool_use_pith.py` read-only. Track 2 needs Codex CLI with a ChatGPT login. Confirm that `codex login status` reports ChatGPT.
 
 From the repository root, build exactly the binary the replay and race scripts will verify. Set up a private results directory outside the checkout and initialize the offline vocabulary cache before timing.
 
@@ -52,3 +52,25 @@ python3 -B eval/report.py --check
 - **Report.** `report.py` checks the metrics and matching digests before regenerating both public files. The aggregate gate includes eligible commands with unchanged output. Historical mixed captures lack per-segment output boundaries. They are charged wrapper overhead, retain their full output, and appear in separate mixed and whole-corpus totals. The validation suite never runs the cutover script. To exercise the negative cases and synthetic rollout reader, run `(cd eval && python3 -B -m unittest -v test_validation)`.
 
 The generated runner transcripts and temporary repositories are synthetic. Test runners and GitHub CLI are deterministic fixture executables. Git history, filesystem reads, regex matching, shell evaluation, hooks, native process handling, tokenization, Promptfoo, and paired Codex calls run for real. Rewriting paths, tee timestamps, host load and model variation can move the results between runs.
+
+## Optional RTK comparison
+
+Put the checksum-verified [RTK 1.4.0 executable](https://github.com/rtk-ai/rtk/releases/tag/v1.4.0) on `PATH`. No hook installation or `rtk init` is needed. To reproduce the published comparison, start with a fresh private receipt and run the following sequence after the setup above.
+
+```bash
+cutoff="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+npm --prefix eval run eval:race
+npm --prefix eval run eval:fast
+npm --prefix eval run eval:rtk
+npm --prefix eval run eval:llm -- --rtk
+npm --prefix eval run eval:latency -- --rtk
+python3 -B scripts/bench_local_rollouts.py --before "$cutoff" > "$run_dir/replay.json"
+npm --prefix eval run eval:report -- --replay "$run_dir/replay.json"
+python3 -B eval/report.py --check
+```
+
+The optional run keeps the original three-arm time limit separate. It runs the same raw control and `rtk hook codex` on every fixture in Promptfoo. Both hooks receive the [documented Codex permission mode](https://github.com/rtk-ai/rtk/blob/v1.4.0/hooks/codex/README.md) `default`. Each arm has an isolated home. The harness disables RTK telemetry and never gives it local rollout data.
+
+RTK can request JSON or short tracebacks. [reporters.py](reporters.py) generates the corresponding formats from the same synthetic test facts. An unsupported reporter or a missing capture aborts evaluation. The harness records any differing RTK exit codes as failed assertions and retains those cases in the denominator. The report checks the two raw controls and requires the same RTK binary throughout. The Pith acceptance gates stay independent.
+
+The comprehension run uses 36 independent subscription calls, one per arm and question. All receive the same schema and grading criteria. The source question also requires an exact printed recovery path when present. No arm can retrieve additional context. The latency run alternates launch order for each of 500 paired hook inputs.

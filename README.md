@@ -7,7 +7,7 @@
 
 ## Native Codex hook
 
-The v4 command path runs in a pure-Go binary. Build and preview a rewrite without installing anything.
+The v4 command path runs in a pure-Go binary. The module selects Go 1.27.5 for builds and retains Go 1.26.1 as the minimum. Build and preview a rewrite without installing anything.
 
 ```bash
 CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o ./pith .
@@ -21,7 +21,7 @@ For captured output, `pith exec` summarizes test and lint noise, groups native s
 
 **Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Local SQLite aggregates use `PITH_STORAGE_PATH` or `~/.pith`. See [privacy and retention](PRIVACY.md).
 
-[Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command. The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
+[Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command and an [RTK comparison](BENCHMARK_RESULTS.md#rtk-comparison). The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
 
 ## Other features
 

@@ -120,8 +120,15 @@ def install_fixtures(root: Path):
         p = bins / program
         p.write_text("""#!/bin/sh
 file="$CASE_DATA/$CASE_ID-${0##*/}"
+case " $* " in
+  *" --version "*) file="$file.version";;
+  *" -json "*|*" --reporter=json "*|*" --out-format=json "*|*" --output.json.path="*|*" --output.json.path stdout "*) file="$file.json";;
+  *" --tb=short "*) file="$file.short";;
+esac
 if [ ! -f "$file" ]; then echo 'missing synthetic capture' >&2; exit 125; fi
+if [ -f "$file.stderr" ]; then /bin/cat "$file.stderr" >&2; fi
 /bin/cat "$file"
+case "$file" in *.version) exit 0;; esac
 exit "$CASE_EXIT"
 """)
         p.chmod(0o700)

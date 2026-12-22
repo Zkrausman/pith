@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/help"
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 type page int
@@ -43,14 +43,14 @@ func (k keyMap) FullHelp() [][]key.Binding {
 var keys = keyMap{
 	Up: key.NewBinding(
 		key.WithKeys("up", "k"),
-		key.WithHelp("â†‘/k", "up"),
+		key.WithHelp("↑/k", "up"),
 	),
 	Down: key.NewBinding(
 		key.WithKeys("down", "j"),
-		key.WithHelp("â†“/j", "down"),
+		key.WithHelp("↓/j", "down"),
 	),
 	Toggle: key.NewBinding(
-		key.WithKeys(" ", "enter"),
+		key.WithKeys("space", "enter"),
 		key.WithHelp("space/enter", "toggle/edit"),
 	),
 	Tab: key.NewBinding(
@@ -122,41 +122,50 @@ var (
 )
 
 type configModel struct {
-	config    *Config
-	parsers   []string
-	cursor    int
-	page      page
-	inputs    []textinput.Model
-	focusIdx  int
-	quitting  bool
-	saving    bool
-	err       error
-	help      help.Model
-	keys      keyMap
+	config   *Config
+	parsers  []string
+	cursor   int
+	page     page
+	inputs   []textinput.Model
+	focusIdx int
+	quitting bool
+	saving   bool
+	err      error
+	help     help.Model
+	keys     keyMap
 }
 
 func initialModel(cfg *Config, availableParsers []string) configModel {
+	// Older configurations can have an explicit null parser map.
+	if cfg.EnabledParsers == nil {
+		cfg.EnabledParsers = make(map[string]bool)
+	}
+	for _, name := range availableParsers {
+		if _, ok := cfg.EnabledParsers[name]; !ok {
+			cfg.EnabledParsers[name] = true
+		}
+	}
 	sort.Strings(availableParsers)
 
 	// Initialize inputs for settings
 	inputs := make([]textinput.Model, 5)
-	
+
 	inputs[0] = textinput.New()
 	inputs[0].Placeholder = "MaxLines"
 	inputs[0].SetValue(strconv.Itoa(cfg.MaxLines))
-	
+
 	inputs[1] = textinput.New()
 	inputs[1].Placeholder = "HeadLines"
 	inputs[1].SetValue(strconv.Itoa(cfg.HeadLines))
-	
+
 	inputs[2] = textinput.New()
 	inputs[2].Placeholder = "TailLines"
 	inputs[2].SetValue(strconv.Itoa(cfg.TailLines))
-	
+
 	inputs[3] = textinput.New()
 	inputs[3].Placeholder = "USDRate"
 	inputs[3].SetValue(fmt.Sprintf("%.2f", cfg.USDPerMillionTokens))
-	
+
 	inputs[4] = textinput.New()
 	inputs[4].Placeholder = "Heuristic"
 	inputs[4].SetValue(fmt.Sprintf("%.2f", cfg.TokenHeuristic))
@@ -175,18 +184,21 @@ func (m configModel) Init() tea.Cmd {
 }
 
 func (m configModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		if m.focusIdx > 0 {
-			if key.Matches(msg, m.keys.Quit) || msg.Type == tea.KeyEnter {
-				m.focusIdx = 0
-				return m, nil
-			}
-			var cmd tea.Cmd
-			m.inputs[m.focusIdx-1], cmd = m.inputs[m.focusIdx-1].Update(msg)
-			return m, cmd
+	if m.focusIdx > 0 {
+		// Bubble Tea v2 sends paste and cursor events separately from keys.
+		input := &m.inputs[m.focusIdx-1]
+		if press, ok := msg.(tea.KeyPressMsg); ok && (key.Matches(press, m.keys.Quit) || press.Code == tea.KeyEnter) {
+			input.Blur()
+			m.focusIdx = 0
+			return m, nil
 		}
+		var cmd tea.Cmd
+		*input, cmd = input.Update(msg)
+		return m, cmd
+	}
 
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, m.keys.Quit):
 			m.quitting = true
@@ -217,6 +229,9 @@ func (m configModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case key.Matches(msg, m.keys.Toggle):
 			if m.page == parsersPage {
+				if len(m.parsers) == 0 {
+					return m, nil
+				}
 				p := m.parsers[m.cursor]
 				m.config.EnabledParsers[p] = !m.config.EnabledParsers[p]
 			} else {
@@ -266,15 +281,15 @@ func (m *configModel) save() error {
 	m.config.USDPerMillionTokens = usdRate
 	m.config.TokenHeuristic = heuristic
 
-	return m.config.Save()
+	return m.config.save(true)
 }
 
-func (m configModel) View() string {
+func (m configModel) View() tea.View {
 	if m.quitting {
-		return ""
+		return tea.View{}
 	}
 	if m.saving {
-		return successStyle.Render("Configuration saved successfully!") + "\n"
+		return tea.NewView(successStyle.Render("Configuration saved successfully!") + "\n")
 	}
 
 	var content strings.Builder
@@ -354,17 +369,10 @@ func (m configModel) View() string {
 	content.WriteString("\n")
 	content.WriteString(m.help.View(m.keys))
 
-	return containerStyle.Render(content.String())
+	return tea.NewView(containerStyle.Render(content.String()))
 }
 
 func (c *Config) InteractiveConfig(availableParsers []string) error {
-	// Sync available parsers into map (enable new ones by default)
-	for _, p := range availableParsers {
-		if _, ok := c.EnabledParsers[p]; !ok {
-			c.EnabledParsers[p] = true
-		}
-	}
-
 	p := tea.NewProgram(initialModel(c, availableParsers))
 	_, err := p.Run()
 	return err

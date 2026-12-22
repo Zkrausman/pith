@@ -7,11 +7,11 @@ Pith v4.1.0 saved **1,317,748 tokens (98.40%)** on 39 eligible synthetic cases. 
 | Gate | Required | Measured | Result |
 | --- | --- | --- | --- |
 | Go race suite | All packages | `go test -race ./...` passed all 14 packages with tests out of 17 packages, uncached | Pass |
-| Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | 54 cases × 3 arms, 162/162 passed in 11.716 s, 37/37 recovery files verified | Pass |
+| Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | 54 cases × 3 arms, 162/162 passed in 7.177 s, 37/37 recovery files verified | Pass |
 | Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | 98.40% vs 0.46% | Pass |
 | Local replay | ≥500 completed pairs, ≥50% on eligible volume | 1,405 pairs, 82 attributable and eligible, 63.27% saved | Pass |
 | Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw 12/12, v4 12/12, $0.00 paid API | Pass |
-| Cold process | p95 <5 ms | 3.0339 ms over 500 processes without CPU pinning | Pass |
+| Cold process | p95 <5 ms | 3.5315 ms over 500 processes without CPU pinning | Pass |
 
 ## Track 1 · Raw, installed v3.5.1 and v4
 
@@ -40,9 +40,34 @@ No mutating, porcelain, machine-output or artifact-writing safety proposal recei
 
 ## Track 2 · Paired debugging and navigation
 
-Promptfoo ran 24 independent calls through `codex exec --sandbox read-only` using codex-cli 0.160.0 and the ChatGPT login. The CLI reported `gpt-6.1-terra`. The provider used an environment allowlist, disabled hooks and shell tools, and passed only the synthetic question, schema and evidence. A deterministic JavaScript grader required the exact fields, types and values. No paid provider or model judge was used.
+Promptfoo ran 36 independent calls through `codex exec --sandbox read-only` using codex-cli 0.160.0 and the ChatGPT login. The CLI reported `gpt-6.1-terra`. The provider used an environment allowlist, disabled hooks and shell tools, and passed only the synthetic question, schema and evidence. A deterministic JavaScript grader required the exact fields, types and values. No paid provider or model judge was used.
 
 The 12 pairs cover Go failure diagnosis and warnings, a code change among dependency edits, symbol and caller lookup, a precise source range and recovery path, Playwright, Vitest, lint, pytest, GitHub checks, status and commit history. Raw scored **12/12** and v4 scored **12/12**. This is a single evaluation of these tasks. It cannot establish parity on arbitrary future tasks.
+
+## RTK comparison
+
+The [RTK 1.4.0 release](https://github.com/rtk-ai/rtk/releases/tag/v1.4.0) ran with default settings and an isolated home. Each hook received `permission_mode=default`. The extra Promptfoo run repeated the raw control for every case. Both runs had identical SHA-256 digests over the fixture definitions and raw outputs, with matching exit statuses and token counts. All totals include the actual rewritten commands. RTK used the short `rtk` executable name. Pith used its absolute path. Both tools paid for any recovery footer.
+
+| Workload | Cases | Raw | RTK | RTK saved | Pith v4 | v4 saved |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compound commands | 8 | 279,870 | 150,672 | 46.16% | 8,784 | 96.86% |
+| Tests and lint | 14 | 75,978 | 13,283 | 82.52% | 1,750 | 97.70% |
+| Search and reads | 9 | 925,934 | 916,215 | 1.05% | 8,517 | 99.08% |
+| Git and GitHub | 8 | 57,414 | 8,457 | 85.27% | 2,397 | 95.83% |
+| **All eligible** | 39 | 1,339,196 | 1,088,627 | 18.71% | 21,448 | 98.40% |
+| Without the HTML bundle | 38 | 588,142 | 337,571 | 42.60% | 21,251 | 96.39% |
+| Without bundle, minified or lockfile reads | 35 | 327,254 | 76,675 | 76.57% | 18,367 | 94.39% |
+| Without those reads or dependency patches | 32 | 248,397 | 66,414 | 73.26% | 17,618 | 92.91% |
+
+RTK used fewer tokens on **23 of 39** individual cases. Pith used fewer on **16**. The median per-case saving was 86.26% for RTK and 90.33% for Pith. Large file reads dominate the volume-weighted totals. The sensitivity rows show the impact of excluding those inputs.
+
+RTK matched 39/40 exit codes. Differences from the raw control occurred in `lint` (1 → 0). The comparison retains every eligible case, including exit differences and unchanged outputs. The extra Promptfoo run passed 107/108 protocol, execution and accounting checks. Pith's recovery and output-format assertions apply only to Pith.
+
+Pith left every proposal-only command untouched. RTK proposed changes on 7/14 of them (`branch`, `find-delete`, `go-write`, `nul`, `porcelain`, `push`, `worktrees`). These are [fixture IDs](eval/fixtures.py). The benchmark never ran these commands and makes no inference about subsequent Codex approvals.
+
+On the same 12 questions, RTK scored **9/12**. The grader found field mismatches in `browser-fail` (browser), `catalog` (callers), `lint` (file_line). All three arms answered from the delivered text alone. No arm could make follow-up calls to recover omitted material.
+
+RTK selects alternate runner formats. The [reporter fixtures](eval/reporters.py) supply equivalent Go test events, Vitest, Playwright and lint JSON, and short pytest output when requested. Git, file and search commands use native tools. These are synthetic comparisons on Pith's target workloads. RTK received no private rollout data. Its binary SHA-256 was `4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14`.
 
 ## Aggregate real-workload replay
 
@@ -55,14 +80,14 @@ The 12 pairs cover Go failure diagnosis and warnings, a code change among depend
 | `go test` | 16 | 2,271 | 2,271 | 0.00% | 1,979 | 12.86% |
 | `npm test` | 1 | 803 | 860 | -7.10% | 411 | 48.82% |
 | `gh pr checks` | 2 | 156 | 272 | -74.36% | 160 | -2.56% |
-| `go vet` | 6 | 142 | 195 | -37.32% | 213 | -50.00% |
+| `go vet` | 6 | 142 | 223 | -57.04% | 213 | -50.00% |
 | `git status` | 2 | 75 | 181 | -141.33% | 97 | -29.33% |
 | `go build` | 2 | 38 | 38 | 0.00% | 62 | -63.16% |
-| **Attributable and eligible** | 82 | 256,136 | 259,160 | -1.18% | 94,084 | 63.27% |
+| **Attributable and eligible** | 82 | 256,136 | 259,188 | -1.19% | 94,084 | 63.27% |
 | Mixed captures | 457 | 494,068 | 494,068 | 0.00% | 502,482 | -1.70% |
-| Attributable plus mixed | 539 | 750,204 | 753,228 | -0.40% | 596,566 | 20.48% |
-| No eligible segment | 866 | 476,506 | 489,681 | -2.76% | 476,506 | 0.00% |
-| **All completed pairs** | 1,405 | 1,226,710 | 1,242,909 | -1.32% | 1,073,072 | 12.52% |
+| Attributable plus mixed | 539 | 750,204 | 753,256 | -0.41% | 596,566 | 20.48% |
+| No eligible segment | 866 | 476,506 | 489,877 | -2.81% | 476,506 | 0.00% |
+| **All completed pairs** | 1,405 | 1,226,710 | 1,243,133 | -1.34% | 1,073,072 | 12.52% |
 
 The local reader matched completed command/output pairs by call ID before benchmark collection, discarded duplicates, and required a static command, numeric completion status and untruncated output. It never executed a recorded command. The installed v3.5.1 adapter and transform-only binary provided the baseline. The candidate used its production rewrite and output selection logic in memory. The replay charged the would-be recovery footer without writing private bytes to a tee or database.
 
@@ -74,12 +99,12 @@ All times below are in milliseconds. Each sample includes process creation, stdi
 
 | Run | CPUs available | Starts | Median | p95 | p99 | Maximum |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Gate measurement | 8 | 500 | 2.1173 | 3.0339 | 3.4481 | 5.9344 |
-| Pinned to one CPU | 1 | 500 | 2.8856 | 3.2961 | 3.6974 | 5.7305 |
-| Unpinned under contention | 8 | 500 | 4.1392 | 6.5746 | 7.7796 | 8.1322 |
+| Pith gate measurement | 8 | 500 | 2.6715 | 3.5315 | 5.5917 | 9.4742 |
+| RTK paired measurement | 8 | 500 | 12.5859 | 16.7755 | 21.5520 | 32.4106 |
+| Pinned to one CPU | 1 | 500 | 1.8721 | 2.8139 | 3.2724 | 3.5088 |
 
-The gate run measured the executable without CPU pinning. The separate unpinned run during CPU contention measured 6.5746 ms p95. The 5 ms target is sensitive to host load.
+The gate run measured the executable without CPU pinning. Pith and RTK alternated first position on each matched pair of starts.
 
-The measured executable was built with go1.26.8 on linux/amd64 and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
+The measured executable was built with go1.27.5 on linux/amd64 and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `39cc590e451397dfb316ff3b7d06a78aaf3718f37d34b0c6cbf59ea93a2d37d8`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
 
 Validation does not activate the hook. The [manual cutover script](scripts/cutover_codex_hook.sh) verifies the recorded candidate and backs up the three managed files. Review [recovery-file privacy](PRIVACY.md) before installation.

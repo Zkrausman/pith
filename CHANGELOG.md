@@ -11,11 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `pith hook codex`, `pith rewrite` and `pith exec`. The native hook parses Bash and wraps eligible commands in foreground chains. The executor rechecks the expanded argument list.
 - Summarize common test, lint, search, source, lockfile and Git output. Store exact combined recovery bytes in a private, bounded ring before displaying any shortened answer.
 - Add three-arm Promptfoo measurements, paired Codex comprehension tests, a local aggregate replay and a manual, backup-first Codex migration.
+- Add an optional RTK comparison on the same synthetic commands, debugging questions and cold hook starts.
 
 ### Changed
 - Replace the managed Python PreToolUse adapter with a Go handler. The separate explicit capture example remains available.
 - Record native executions as local aggregate counters. Remove historical output columns and output full-text indexing while retaining legacy command search.
 - Stream local anomaly records with the Go JSON decoder. Distribution builds no longer require CGo or DuckDB.
+- Select Go 1.27.5 for builds, migrate the configuration screen to Bubble Tea, Bubbles and Lip Gloss v2, and update SQLite and terminal dependencies. Preserve parser selections and handle pasted settings and key releases.
+- Create a missing private configuration directory on the first explicit save in `pith config`.
 
 ## [4.0.0] - 2026-10-29
 

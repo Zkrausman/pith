@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import statistics
 from pathlib import Path
 
 from fixtures import cases
@@ -93,12 +94,64 @@ def totals(rows):
     return {arm: sum(r["counts"][arm]["tokens"] for r in rows) for arm in ARMS}
 
 
+def validate_rtk(d):
+    fast, other, llm = d["fast"], d["rtk"], d["llm"]
+    require(
+        re.fullmatch(r"rtk \d+\.\d+\.\d+", other["rtk_version"])
+        and re.fullmatch(r"[0-9a-f]{64}", other["rtk_sha256"])
+        and all(other[key] == llm[key] for key in ("rtk_version", "rtk_sha256"))
+        and all(
+            other[key] == fast[key]
+            for key in ("binary_sha256", "workload_sha256", "promptfoo", "tokenizer", "tiktoken")
+        )
+        and other["cases"].keys() == fast["cases"].keys(),
+        "unmatched RTK comparison",
+    )
+    mismatches = []
+    net = {"raw": 0, "rtk": 0}
+    for name, row in other["cases"].items():
+        control = fast["cases"][name]
+        require(
+            all(row[key] == control[key] for key in ("eligible", "group", "executed"))
+            and type(row["rtk_wrapped"]) is bool,
+            "RTK selection drift",
+        )
+        if not row["executed"]:
+            require("counts" not in row, "executed proposal in comparison")
+            continue
+        counts = row["counts"]
+        require(
+            counts.keys() == net.keys() and counts["raw"] == control["counts"]["raw"],
+            "RTK raw control differs",
+        )
+        result = counts["rtk"]
+        require(
+            result.keys() == counts["raw"].keys()
+            and all(type(x) is int and x >= 0 for x in result.values())
+            and result["tokens"] == result["commandTokens"] + result["outputTokens"]
+            and result["exit"] in (0, 1),
+            "invalid RTK result",
+        )
+        if result["exit"] != counts["raw"]["exit"]:
+            mismatches.append(name)
+        if row["eligible"]:
+            for arm in net:
+                net[arm] += counts[arm]["tokens"]
+    require(
+        other["totals"] == net
+        and other["exit_mismatches"] == sorted(mismatches)
+        and other["failures"] == len(mismatches)
+        and other["assertions"] + other["failures"] == 2 * len(other["cases"]),
+        "inconsistent RTK totals or failures",
+    )
+
+
 def validate(d):
     fast, llm, race, latency = (d[k] for k in ("fast", "llm", "race", "latency"))
     require(
         all(
             re.fullmatch("[0-9a-f]{64}", fast[k])
-            for k in ("binary_sha256", "legacy_sha256", "adapter_sha256")
+            for k in ("binary_sha256", "legacy_sha256", "adapter_sha256", "workload_sha256")
         ),
         "invalid fingerprint",
     )
@@ -138,13 +191,30 @@ def validate(d):
     require(
         llm["cases"].keys() == TASKS.keys() and len(TASKS) == llm["pairs"], "incomplete paired workload"
     )
+    compare = "rtk" in d
+    require(compare == ("rtk_latency" in d), "incomplete RTK measurements")
+    if compare:
+        validate_rtk(d)
+    arms = ("raw", "v4", "rtk") if compare else ("raw", "v4")
     for row in llm["cases"].values():
+        require(set(row) == set(arms) and all(type(x) is bool for x in row.values()), "unpaired grade")
+    scores = {arm: sum(r[arm] for r in llm["cases"].values()) for arm in arms}
+    detail = llm["missed_fields"]
+    require(set(detail) == {arm for arm in arms if scores[arm] < len(TASKS)}, "missing failure detail")
+    for arm, tasks in detail.items():
         require(
-            set(row) == {"raw", "v4"} and all(type(x) is bool for x in row.values()), "unpaired grade"
+            tasks.keys() == {name for name, result in llm["cases"].items() if not result[arm]},
+            "wrong failed task",
         )
-    scores = {arm: sum(r[arm] for r in llm["cases"].values()) for arm in ("raw", "v4")}
+        for name, fields in tasks.items():
+            require(
+                fields
+                and fields == sorted(set(fields))
+                and set(fields) <= TASKS[name][1].keys() | {"schema"},
+                "invalid grade field",
+            )
     require(
-        llm["scores"] == scores and llm["failures"] == 2 * len(TASKS) - sum(scores.values()),
+        llm["scores"] == scores and llm["failures"] == len(arms) * len(TASKS) - sum(scores.values()),
         "grade mismatch",
     )
     require(
@@ -158,13 +228,20 @@ def validate(d):
         ),
         "invalid tool metadata",
     )
-    for name in ("latency", "busy_latency", "pinned_latency"):
+    for name in ("latency", "busy_latency", "pinned_latency", "rtk_latency"):
         if name not in d:
             continue
         x = d[name]
+        sha = fast["binary_sha256"]
+        if name == "rtk_latency":
+            sha = d["rtk"]["rtk_sha256"]
+            require(
+                x["n"] == latency["n"] and x["logical_cpus"] == latency["logical_cpus"],
+                "unmatched timing conditions",
+            )
         require(
             x.keys() == {"binary_sha256", "logical_cpus", "n", "p50_ms", "p95_ms", "p99_ms", "p100_ms"}
-            and x["binary_sha256"] == fast["binary_sha256"]
+            and x["binary_sha256"] == sha
             and type(x["logical_cpus"]) is int
             and x["logical_cpus"] >= 1
             and (name != "pinned_latency" or x["logical_cpus"] == 1)
@@ -205,6 +282,66 @@ HEADER = """| Workload | Cases | Raw | v3.5.1 | v3.5.1 saved | v4 | v4 saved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |"""
 
 
+def render_comparison(d, workloads):
+    if "rtk" not in d:
+        return ""
+    other, llm = d["rtk"], d["llm"]
+    version = other["rtk_version"].split()[1]
+    records = other["cases"]
+    joint = {
+        key: row["counts"] | records[key]["counts"]
+        for key, row in d["fast"]["cases"].items()
+        if row["eligible"]
+    }
+    rows = [
+        "| Workload | Cases | Raw | RTK | RTK saved | Pith v4 | v4 saved |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for label, names in workloads:
+        values = {arm: sum(joint[name][arm]["tokens"] for name in names) for arm in ("raw", "rtk", "v4")}
+        rows.append(
+            f"| {label} | {len(names)} | {values['raw']:,} | {values['rtk']:,} | {saved(values, 'rtk')} "
+            f"| {values['v4']:,} | {saved(values)} |"
+        )
+    cheaper = {
+        arm: sum(r[arm]["tokens"] < r[peer]["tokens"] for r in joint.values())
+        for arm, peer in [("rtk", "v4"), ("v4", "rtk")]
+    }
+    median = {
+        arm: statistics.median(1 - r[arm]["tokens"] / r["raw"]["tokens"] for r in joint.values())
+        for arm in cheaper
+    }
+    executed = sum(row["executed"] for row in records.values())
+    proposals = [key for key, row in records.items() if not row["executed"]]
+    changed = sorted(key for key in proposals if records[key]["rtk_wrapped"])
+    misses = [
+        f"`{name}` ({', '.join(fields)})"
+        for name, fields in sorted(llm["missed_fields"].get("rtk", {}).items())
+    ]
+    mismatches = other["exit_mismatches"]
+    differences = [
+        f"`{name}` ({records[name]['counts']['raw']['exit']} → {records[name]['counts']['rtk']['exit']})"
+        for name in mismatches
+    ]
+    return f"""
+## RTK comparison
+
+The [RTK {version} release](https://github.com/rtk-ai/rtk/releases/tag/v{version}) ran with default settings and an isolated home. Each hook received `permission_mode=default`. The extra Promptfoo run repeated the raw control for every case. Both runs had identical SHA-256 digests over the fixture definitions and raw outputs, with matching exit statuses and token counts. All totals include the actual rewritten commands. RTK used the short `rtk` executable name. Pith used its absolute path. Both tools paid for any recovery footer.
+
+{chr(10).join(rows)}
+
+RTK used fewer tokens on **{cheaper["rtk"]} of {len(joint)}** individual cases. Pith used fewer on **{cheaper["v4"]}**. The median per-case saving was {median["rtk"]:.2%} for RTK and {median["v4"]:.2%} for Pith. Large file reads dominate the volume-weighted totals. The sensitivity rows show the impact of excluding those inputs.
+
+RTK matched {executed - len(mismatches)}/{executed} exit codes. Differences from the raw control occurred in {", ".join(differences) or "no cases"}. The comparison retains every eligible case, including exit differences and unchanged outputs. The extra Promptfoo run passed {other["assertions"]}/{other["assertions"] + other["failures"]} protocol, execution and accounting checks. Pith's recovery and output-format assertions apply only to Pith.
+
+Pith left every proposal-only command untouched. RTK proposed changes on {len(changed)}/{len(proposals)} of them ({", ".join("`" + k + "`" for k in changed) or "none"}). These are [fixture IDs](eval/fixtures.py). The benchmark never ran these commands and makes no inference about subsequent Codex approvals.
+
+On the same {llm["pairs"]} questions, RTK scored **{llm["scores"]["rtk"]}/{llm["pairs"]}**. The grader found field mismatches in {", ".join(misses) or "no tasks"}. All three arms answered from the delivered text alone. No arm could make follow-up calls to recover omitted material.
+
+RTK selects alternate runner formats. The [reporter fixtures](eval/reporters.py) supply equivalent Go test events, Vitest, Playwright and lint JSON, and short pytest output when requested. Git, file and search commands use native tools. These are synthetic comparisons on Pith's target workloads. RTK received no private rollout data. Its binary SHA-256 was `{other["rtk_sha256"]}`.
+"""
+
+
 def render(d):
     f, llm, race, timing, replay = (d[k] for k in ("fast", "llm", "race", "latency", "replay"))
     real, all_pairs, mixed = replay["eligible"], replay["all"], replay["mixed"]
@@ -212,16 +349,15 @@ def render(d):
     eligible = {k: r for k, r in f["cases"].items() if r["eligible"]}
     n, raw, v4 = llm["pairs"], llm["scores"]["raw"], llm["scores"]["v4"]
     ft = f["totals"]
-    rows = [HEADER]
+    workloads = []
     for key, label in [
         ("chains", "Compound commands"),
         ("tests", "Tests and lint"),
         ("reads", "Search and reads"),
         ("git", "Git and GitHub"),
     ]:
-        subset = [r for r in eligible.values() if r["group"] == key]
-        rows.append(table_row(label, len(subset), totals(subset)))
-    rows.append(table_row("**All eligible**", len(eligible), ft))
+        workloads.append((label, [name for name, row in eligible.items() if row["group"] == key]))
+    workloads.append(("**All eligible**", list(eligible)))
     for label, omit in [
         ("Without the HTML bundle", {"bundle"}),
         ("Without bundle, minified or lockfile reads", {"bundle", "minified", "lock", "chain-read"}),
@@ -230,8 +366,10 @@ def render(d):
             {"bundle", "minified", "lock", "chain-read", "diff", "show", "chain-status"},
         ),
     ]:
-        subset = [r for name, r in eligible.items() if name not in omit]
-        rows.append(table_row(label, len(subset), totals(subset)))
+        workloads.append((label, [name for name in eligible if name not in omit]))
+    rows = [HEADER]
+    for label, names in workloads:
+        rows.append(table_row(label, len(names), totals([eligible[name] for name in names])))
     breakdown = []
     labels = {"raw": "Raw", "legacy": "v3.5.1", "v4": "v4"}
     for arm in ARMS:
@@ -255,7 +393,8 @@ def render(d):
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for key, label in [
-        ("latency", "Gate measurement"),
+        ("latency", "Pith gate measurement"),
+        ("rtk_latency", "RTK paired measurement"),
         ("pinned_latency", "Pinned to one CPU"),
         ("busy_latency", "Unpinned under contention"),
     ]:
@@ -269,6 +408,9 @@ def render(d):
         b = d["busy_latency"]
         busy = f" The separate unpinned run during CPU contention measured {b['p95_ms']:.4f} ms p95. The 5 ms target is sensitive to host load."
     affinity = " with one CPU available" if timing["logical_cpus"] == 1 else " without CPU pinning"
+    paired = (
+        " Pith and RTK alternated first position on each matched pair of starts." if "rtk" in d else ""
+    )
     return f"""# Pith v4 benchmark results
 
 Pith v4.1.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(eligible)} eligible synthetic cases. The local replay saved **{saved(real)}** where command output could be attributed and **{saved(all_pairs)}** across all {all_pairs["count"]:,} completed pairs. The synthetic mix overweights large generated files.
@@ -300,10 +442,11 @@ No mutating, porcelain, machine-output or artifact-writing safety proposal recei
 
 ## Track 2 · Paired debugging and navigation
 
-Promptfoo ran {2 * n} independent calls through `{llm["provider"]}` using {llm["cli"]} and the ChatGPT login. The CLI reported `{", ".join(llm["models"])}`. The provider used an environment allowlist, disabled hooks and shell tools, and passed only the synthetic question, schema and evidence. A deterministic JavaScript grader required the exact fields, types and values. No paid provider or model judge was used.
+Promptfoo ran {len(llm["scores"]) * n} independent calls through `{llm["provider"]}` using {llm["cli"]} and the ChatGPT login. The CLI reported `{", ".join(llm["models"])}`. The provider used an environment allowlist, disabled hooks and shell tools, and passed only the synthetic question, schema and evidence. A deterministic JavaScript grader required the exact fields, types and values. No paid provider or model judge was used.
 
 The {n} pairs cover Go failure diagnosis and warnings, a code change among dependency edits, symbol and caller lookup, a precise source range and recovery path, Playwright, Vitest, lint, pytest, GitHub checks, status and commit history. Raw scored **{raw}/{n}** and v4 scored **{v4}/{n}**. This is a single evaluation of these tasks. It cannot establish parity on arbitrary future tasks.
 
+{render_comparison(d, workloads).lstrip()}
 ## Aggregate real-workload replay
 
 {chr(10).join(local)}
@@ -318,7 +461,7 @@ All times below are in milliseconds. Each sample includes process creation, stdi
 
 {chr(10).join(timing_rows)}
 
-The gate run measured the executable{affinity}.{busy}
+The gate run measured the executable{affinity}.{paired}{busy}
 
 The measured executable was built with {race["go"]} on {race["os"]}/{race["arch"]} and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `{f["binary_sha256"]}`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
 
@@ -350,8 +493,12 @@ def main():
     else:
         require(args.replay is not None, "supply --replay with aggregate counts")
         if args.latency:
-            doc["latency"] = json.loads(args.latency.read_text())["latency"]
-        doc = {k: doc[k] for k in ("fast", "llm", "latency", "race")}
+            timings = json.loads(args.latency.read_text())
+            doc.pop("rtk_latency", None)
+            for key in ("latency", "rtk_latency"):
+                if key in timings:
+                    doc[key] = timings[key]
+        doc = {k: doc[k] for k in ("fast", "llm", "latency", "race", "rtk", "rtk_latency") if k in doc}
         doc["replay"] = json.loads(args.replay.read_text())
         if args.pinned:
             doc["pinned_latency"] = json.loads(args.pinned.read_text())["latency"]
