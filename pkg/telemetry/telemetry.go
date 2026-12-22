@@ -100,8 +100,9 @@ func normalizeHarness(h string) string {
 }
 
 type Telemetry struct {
-	DB      *sql.DB
-	private bool
+	DB          *sql.DB
+	private     bool
+	extraNative []NativeRow
 }
 
 // SourceCodexWrapperPrivate identifies aggregate-only records created by the
@@ -752,7 +753,7 @@ func (t *Telemetry) GetUnparsedCommands(source string) ([]struct {
 
 func (t *Telemetry) GetStats(source string) (totalOriginal, totalCompressed int, err error) {
 	whereClause := ""
-	var args []interface{}
+	accountingRows, args := t.accountingRows()
 	if source != "" && source != "all" {
 		whereClause = "WHERE source = ?"
 		args = append(args, source)
@@ -773,7 +774,7 @@ func (t *Telemetry) GetStatsByCommand(source string) ([]struct {
 	Source     string
 }, error) {
 	whereClause := ""
-	var args []interface{}
+	accountingRows, args := t.accountingRows()
 	if source != "" && source != "all" {
 		whereClause = "WHERE source = ?"
 		args = append(args, source)
@@ -811,6 +812,7 @@ func (t *Telemetry) GetStatsByCommand(source string) ([]struct {
 }
 
 func (t *Telemetry) GetSavingsByModel() ([]ModelSavings, error) {
+	accountingRows, args := t.accountingRows()
 	query := `SELECT COALESCE(NULLIF(model, ''), 'unknown'),
 		COALESCE(SUM(original_tokens), 0), COALESCE(SUM(compressed_tokens), 0),
 		COALESCE(SUM(CASE WHEN input_cost_per_million IS NOT NULL
@@ -820,7 +822,7 @@ func (t *Telemetry) GetSavingsByModel() ([]ModelSavings, error) {
 		CASE WHEN COUNT(DISTINCT input_cost_per_million) = 1 THEN MIN(input_cost_per_million) END
 		FROM ` + accountingRows + ` GROUP BY COALESCE(NULLIF(model, ''), 'unknown')
 		ORDER BY SUM(original_tokens) DESC`
-	rows, err := t.DB.Query(query)
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -912,8 +914,9 @@ func (t *Telemetry) GetRecentExecutions(limit int, source string) ([]ExecutionRe
 }
 
 func (t *Telemetry) GetHarnesses() ([]string, error) {
+	accountingRows, args := t.accountingRows()
 	query := `SELECT DISTINCT COALESCE(harness,'unknown') FROM ` + accountingRows + ` WHERE COALESCE(harness,'unknown') != 'unknown' AND COALESCE(harness,'unknown') != '' ORDER BY COALESCE(harness,'unknown') ASC`
-	rows, err := t.DB.Query(query)
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -934,8 +937,9 @@ func (t *Telemetry) GetStatsByHarness() ([]struct {
 	Original   int
 	Compressed int
 }, error) {
+	accountingRows, args := t.accountingRows()
 	query := `SELECT COALESCE(harness,'unknown') as harness, COALESCE(SUM(original_tokens),0), COALESCE(SUM(compressed_tokens),0) FROM ` + accountingRows + ` GROUP BY harness ORDER BY SUM(original_tokens) DESC`
-	rows, err := t.DB.Query(query)
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -963,8 +967,9 @@ func (t *Telemetry) GetStatsByHarness() ([]struct {
 }
 
 func (t *Telemetry) GetSources() ([]string, error) {
+	accountingRows, args := t.accountingRows()
 	query := `SELECT DISTINCT source FROM ` + accountingRows + ` WHERE source != 'unknown' AND source != '' ORDER BY source ASC`
-	rows, err := t.DB.Query(query)
+	rows, err := t.DB.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

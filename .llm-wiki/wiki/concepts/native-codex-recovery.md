@@ -16,6 +16,8 @@ Only `exec` records native totals. The hook remains stateless and there is no Po
 
 `discover` reports native totals by family, parser and decision. [Offline discovery](../../../integrations/codex/README.md#offline-discovery) uses Bash and JavaScript syntax trees and the full `o200k_base` counter. Multi-call blocks count once per associated result, with no second charge for a duplicate call ID. Mixed shell captures are counted once under a blocker. Source-specific counts must remain separate because lifetime native estimates can overlap the replay. The release benchmark uses its own stricter frozen sample and only numeric exits.
 
+Before comparing totals, check whether legacy `storage_path` differs from the native directory. Native reporting reads the second store as a bounded snapshot and checks database identity before combining results. Never redirect the live store to make a benchmark pass. Use isolated environment paths for validation.
+
 ## Manual upgrades
 
 The [manual migration](../../../scripts/cutover_codex_hook.sh) requires matching validation fingerprints. A recognized legacy handler and 26 rules require backups of the executable, hooks and default rules. A valid native handler with one exact `exec` allowance requires only a binary backup and an atomic rename. Recheck both configuration snapshots and leave hook bytes, file identity and trust intact. Keep the v3 executable backup for `PITH_EVAL_LEGACY`.

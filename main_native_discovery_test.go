@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,5 +90,63 @@ func TestRolloutCLIReadOnly(t *testing.T) {
 	}
 	if files, err := os.ReadDir(home); err != nil || len(files) != 1 || files[0].Name() != ".codex" {
 		t.Fatal("scanner wrote files", files, err)
+	}
+}
+
+func TestCustomLegacyPathIncludesNativeCounters(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("PITH_STORAGE", "")
+	t.Setenv("PITH_STORAGE_PATH", "")
+	native := filepath.Join(home, ".pith")
+	legacy := filepath.Join(home, "legacy")
+	if err := telemetry.RecordNative([]string{"cat", "private"}, telemetry.NativeTotals{Parser: "outline", Reason: "unchanged", InputTokens: 5, OutputTokens: 5, RewriteTokens: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if err := telemetry.RecordNative([]string{"git", "diff"}, telemetry.NativeTotals{Parser: "diff", Reason: "reduced", InputTokens: 100, OutputTokens: 20, RewriteTokens: 7}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := json.Marshal(map[string]string{"storage_path": legacy})
+	if err := os.WriteFile(filepath.Join(native, "config.json"), cfg, 0600); err != nil {
+		t.Fatal(err)
+	}
+	tel, err := telemetry.NewTelemetry(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tel.Record(telemetry.ExecutionRecord{Command: "test", OriginalTokens: 100, CompressedTokens: 60, Source: "pi", Harness: "pi"}); err != nil {
+		t.Fatal(err)
+	}
+	tel.Close()
+	db := filepath.Join(native, "pith.db")
+	before, err := os.ReadFile(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"gain"}, "Raw Tokens: 205 Delivered: 99 (includes 14 native rewrite tokens) Tokens Saved: 106"},
+		{[]string{"gain", "--by-harness"}, "codex | 105 | 39 | 66"},
+		{[]string{"discover"}, "cat outline unchanged 1 5 12 -7"},
+		{[]string{"discover", "--rollouts"}, "native cat outline 1 5 5 0 5 12 -7"},
+	} {
+		out, err := nativeCLI(t, tc.args...)
+		if err != nil || !strings.Contains(strings.Join(strings.Fields(out), " "), tc.want) {
+			t.Fatalf("%v: %s %v", tc.args, out, err)
+		}
+	}
+	after, err := os.ReadFile(db)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("report mutated the native store", err)
+	}
+	if rows, err := telemetry.ReadNativeRows(legacy); err != nil || len(rows) != 0 {
+		t.Fatal("copied native rows to history", rows, err)
+	}
+	t.Setenv("PITH_STORAGE_PATH", filepath.Join(home, "isolated"))
+	if out, err := nativeCLI(t, "gain"); err != nil || !strings.Contains(out, "No telemetry") {
+		t.Fatal("ignored isolated store", out, err)
 	}
 }

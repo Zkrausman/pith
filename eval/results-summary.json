@@ -2,7 +2,7 @@
   "fast": {
     "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
     "assertions": 171,
-    "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+    "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
     "cases": {
       "branch": {
         "eligible": false,
@@ -15,10 +15,10 @@
         "counts": {
           "legacy": {
             "bytes": 2740,
-            "commandTokens": 80,
+            "commandTokens": 82,
             "exit": 1,
             "outputTokens": 950,
-            "tokens": 1030
+            "tokens": 1032
           },
           "raw": {
             "bytes": 2740,
@@ -31,8 +31,8 @@
             "bytes": 451,
             "commandTokens": 22,
             "exit": 1,
-            "outputTokens": 149,
-            "tokens": 171
+            "outputTokens": 151,
+            "tokens": 173
           }
         },
         "eligible": true,
@@ -45,10 +45,10 @@
         "counts": {
           "legacy": {
             "bytes": 2531,
-            "commandTokens": 73,
+            "commandTokens": 75,
             "exit": 0,
             "outputTokens": 898,
-            "tokens": 971
+            "tokens": 973
           },
           "raw": {
             "bytes": 2531,
@@ -61,8 +61,8 @@
             "bytes": 181,
             "commandTokens": 15,
             "exit": 0,
-            "outputTokens": 73,
-            "tokens": 88
+            "outputTokens": 75,
+            "tokens": 90
           }
         },
         "eligible": true,
@@ -91,8 +91,8 @@
             "bytes": 352,
             "commandTokens": 16,
             "exit": 0,
-            "outputTokens": 181,
-            "tokens": 197
+            "outputTokens": 183,
+            "tokens": 199
           }
         },
         "eligible": true,
@@ -121,8 +121,8 @@
             "bytes": 4074,
             "commandTokens": 32,
             "exit": 0,
-            "outputTokens": 1232,
-            "tokens": 1264
+            "outputTokens": 1234,
+            "tokens": 1266
           }
         },
         "eligible": true,
@@ -151,8 +151,8 @@
             "bytes": 433,
             "commandTokens": 39,
             "exit": 0,
-            "outputTokens": 192,
-            "tokens": 231
+            "outputTokens": 194,
+            "tokens": 233
           }
         },
         "eligible": true,
@@ -181,8 +181,8 @@
             "bytes": 187,
             "commandTokens": 43,
             "exit": 0,
-            "outputTokens": 76,
-            "tokens": 119
+            "outputTokens": 78,
+            "tokens": 121
           }
         },
         "eligible": true,
@@ -211,8 +211,8 @@
             "bytes": 150,
             "commandTokens": 28,
             "exit": 0,
-            "outputTokens": 67,
-            "tokens": 95
+            "outputTokens": 69,
+            "tokens": 97
           }
         },
         "eligible": true,
@@ -271,8 +271,8 @@
             "bytes": 13087,
             "commandTokens": 39,
             "exit": 0,
-            "outputTokens": 3516,
-            "tokens": 3555
+            "outputTokens": 3520,
+            "tokens": 3559
           }
         },
         "eligible": true,
@@ -301,8 +301,8 @@
             "bytes": 8204,
             "commandTokens": 35,
             "exit": 0,
-            "outputTokens": 1868,
-            "tokens": 1903
+            "outputTokens": 1870,
+            "tokens": 1905
           }
         },
         "eligible": true,
@@ -331,8 +331,8 @@
             "bytes": 5927,
             "commandTokens": 39,
             "exit": 0,
-            "outputTokens": 1174,
-            "tokens": 1213
+            "outputTokens": 1176,
+            "tokens": 1215
           }
         },
         "eligible": true,
@@ -361,8 +361,8 @@
             "bytes": 3938,
             "commandTokens": 45,
             "exit": 0,
-            "outputTokens": 1203,
-            "tokens": 1248
+            "outputTokens": 1205,
+            "tokens": 1250
           }
         },
         "eligible": true,
@@ -391,8 +391,8 @@
             "bytes": 1025,
             "commandTokens": 36,
             "exit": 0,
-            "outputTokens": 370,
-            "tokens": 406
+            "outputTokens": 374,
+            "tokens": 410
           }
         },
         "eligible": true,
@@ -405,10 +405,10 @@
         "counts": {
           "legacy": {
             "bytes": 2732,
-            "commandTokens": 76,
+            "commandTokens": 78,
             "exit": 1,
             "outputTokens": 976,
-            "tokens": 1052
+            "tokens": 1054
           },
           "raw": {
             "bytes": 2732,
@@ -421,8 +421,8 @@
             "bytes": 192,
             "commandTokens": 18,
             "exit": 1,
-            "outputTokens": 74,
-            "tokens": 92
+            "outputTokens": 76,
+            "tokens": 94
           }
         },
         "eligible": true,
@@ -435,10 +435,10 @@
         "counts": {
           "legacy": {
             "bytes": 2678,
-            "commandTokens": 76,
+            "commandTokens": 78,
             "exit": 0,
             "outputTokens": 960,
-            "tokens": 1036
+            "tokens": 1038
           },
           "raw": {
             "bytes": 2678,
@@ -451,8 +451,8 @@
             "bytes": 138,
             "commandTokens": 18,
             "exit": 0,
-            "outputTokens": 58,
-            "tokens": 76
+            "outputTokens": 60,
+            "tokens": 78
           }
         },
         "eligible": true,
@@ -488,8 +488,8 @@
             "bytes": 472,
             "commandTokens": 18,
             "exit": 0,
-            "outputTokens": 163,
-            "tokens": 181
+            "outputTokens": 165,
+            "tokens": 183
           }
         },
         "eligible": true,
@@ -523,10 +523,10 @@
         "counts": {
           "legacy": {
             "bytes": 58410,
-            "commandTokens": 80,
+            "commandTokens": 82,
             "exit": 1,
             "outputTokens": 21587,
-            "tokens": 21667
+            "tokens": 21669
           },
           "raw": {
             "bytes": 58410,
@@ -539,8 +539,8 @@
             "bytes": 511,
             "commandTokens": 23,
             "exit": 1,
-            "outputTokens": 184,
-            "tokens": 207
+            "outputTokens": 186,
+            "tokens": 209
           }
         },
         "eligible": true,
@@ -553,10 +553,10 @@
         "counts": {
           "legacy": {
             "bytes": 2863,
-            "commandTokens": 74,
+            "commandTokens": 76,
             "exit": 1,
             "outputTokens": 913,
-            "tokens": 987
+            "tokens": 989
           },
           "raw": {
             "bytes": 2863,
@@ -569,8 +569,8 @@
             "bytes": 511,
             "commandTokens": 17,
             "exit": 1,
-            "outputTokens": 182,
-            "tokens": 199
+            "outputTokens": 184,
+            "tokens": 201
           }
         },
         "eligible": true,
@@ -590,10 +590,10 @@
         "counts": {
           "legacy": {
             "bytes": 68240,
-            "commandTokens": 76,
+            "commandTokens": 78,
             "exit": 0,
             "outputTokens": 25240,
-            "tokens": 25316
+            "tokens": 25318
           },
           "raw": {
             "bytes": 68240,
@@ -606,8 +606,8 @@
             "bytes": 152,
             "commandTokens": 19,
             "exit": 0,
-            "outputTokens": 67,
-            "tokens": 86
+            "outputTokens": 69,
+            "tokens": 88
           }
         },
         "eligible": true,
@@ -620,10 +620,10 @@
         "counts": {
           "legacy": {
             "bytes": 2566,
-            "commandTokens": 74,
+            "commandTokens": 76,
             "exit": 1,
             "outputTokens": 813,
-            "tokens": 887
+            "tokens": 889
           },
           "raw": {
             "bytes": 2566,
@@ -636,8 +636,8 @@
             "bytes": 146,
             "commandTokens": 17,
             "exit": 1,
-            "outputTokens": 62,
-            "tokens": 79
+            "outputTokens": 64,
+            "tokens": 81
           }
         },
         "eligible": true,
@@ -650,10 +650,10 @@
         "counts": {
           "legacy": {
             "bytes": 20660,
-            "commandTokens": 80,
+            "commandTokens": 82,
             "exit": 0,
             "outputTokens": 7616,
-            "tokens": 7696
+            "tokens": 7698
           },
           "raw": {
             "bytes": 20660,
@@ -666,8 +666,8 @@
             "bytes": 198,
             "commandTokens": 23,
             "exit": 0,
-            "outputTokens": 75,
-            "tokens": 98
+            "outputTokens": 77,
+            "tokens": 100
           }
         },
         "eligible": true,
@@ -687,10 +687,10 @@
         "counts": {
           "legacy": {
             "bytes": 30733,
-            "commandTokens": 79,
+            "commandTokens": 81,
             "exit": 0,
             "outputTokens": 11369,
-            "tokens": 11448
+            "tokens": 11450
           },
           "raw": {
             "bytes": 30733,
@@ -703,8 +703,8 @@
             "bytes": 178,
             "commandTokens": 19,
             "exit": 0,
-            "outputTokens": 77,
-            "tokens": 96
+            "outputTokens": 79,
+            "tokens": 98
           }
         },
         "eligible": true,
@@ -733,8 +733,8 @@
             "bytes": 3931,
             "commandTokens": 24,
             "exit": 0,
-            "outputTokens": 1202,
-            "tokens": 1226
+            "outputTokens": 1204,
+            "tokens": 1228
           }
         },
         "eligible": true,
@@ -747,10 +747,10 @@
         "counts": {
           "legacy": {
             "bytes": 11000,
-            "commandTokens": 82,
+            "commandTokens": 84,
             "exit": 1,
             "outputTokens": 2667,
-            "tokens": 2749
+            "tokens": 2751
           },
           "raw": {
             "bytes": 11000,
@@ -763,8 +763,8 @@
             "bytes": 202,
             "commandTokens": 21,
             "exit": 1,
-            "outputTokens": 80,
-            "tokens": 101
+            "outputTokens": 82,
+            "tokens": 103
           }
         },
         "eligible": true,
@@ -793,8 +793,8 @@
             "bytes": 2427,
             "commandTokens": 17,
             "exit": 0,
-            "outputTokens": 761,
-            "tokens": 778
+            "outputTokens": 763,
+            "tokens": 780
           }
         },
         "eligible": true,
@@ -823,8 +823,8 @@
             "bytes": 3108,
             "commandTokens": 20,
             "exit": 0,
-            "outputTokens": 1084,
-            "tokens": 1104
+            "outputTokens": 1086,
+            "tokens": 1106
           }
         },
         "eligible": true,
@@ -883,8 +883,8 @@
             "bytes": 333,
             "commandTokens": 17,
             "exit": 0,
-            "outputTokens": 186,
-            "tokens": 203
+            "outputTokens": 188,
+            "tokens": 205
           }
         },
         "eligible": true,
@@ -897,10 +897,10 @@
         "counts": {
           "legacy": {
             "bytes": 1985,
-            "commandTokens": 75,
+            "commandTokens": 77,
             "exit": 1,
             "outputTokens": 605,
-            "tokens": 680
+            "tokens": 682
           },
           "raw": {
             "bytes": 1985,
@@ -913,8 +913,8 @@
             "bytes": 329,
             "commandTokens": 18,
             "exit": 1,
-            "outputTokens": 132,
-            "tokens": 150
+            "outputTokens": 134,
+            "tokens": 152
           }
         },
         "eligible": true,
@@ -927,10 +927,10 @@
         "counts": {
           "legacy": {
             "bytes": 1885,
-            "commandTokens": 72,
+            "commandTokens": 74,
             "exit": 0,
             "outputTokens": 565,
-            "tokens": 637
+            "tokens": 639
           },
           "raw": {
             "bytes": 1885,
@@ -943,8 +943,8 @@
             "bytes": 188,
             "commandTokens": 15,
             "exit": 0,
-            "outputTokens": 80,
-            "tokens": 95
+            "outputTokens": 82,
+            "tokens": 97
           }
         },
         "eligible": true,
@@ -980,8 +980,8 @@
             "bytes": 9965,
             "commandTokens": 16,
             "exit": 0,
-            "outputTokens": 2427,
-            "tokens": 2443
+            "outputTokens": 2429,
+            "tokens": 2445
           }
         },
         "eligible": true,
@@ -1015,10 +1015,10 @@
         "counts": {
           "legacy": {
             "bytes": 4855,
-            "commandTokens": 76,
+            "commandTokens": 78,
             "exit": 1,
             "outputTokens": 1505,
-            "tokens": 1581
+            "tokens": 1583
           },
           "raw": {
             "bytes": 4855,
@@ -1031,8 +1031,8 @@
             "bytes": 369,
             "commandTokens": 18,
             "exit": 1,
-            "outputTokens": 114,
-            "tokens": 132
+            "outputTokens": 116,
+            "tokens": 134
           }
         },
         "eligible": true,
@@ -1082,8 +1082,8 @@
             "bytes": 4040,
             "commandTokens": 27,
             "exit": 0,
-            "outputTokens": 1232,
-            "tokens": 1259
+            "outputTokens": 1234,
+            "tokens": 1261
           }
         },
         "eligible": true,
@@ -1232,8 +1232,8 @@
             "bytes": 368,
             "commandTokens": 19,
             "exit": 0,
-            "outputTokens": 143,
-            "tokens": 162
+            "outputTokens": 145,
+            "tokens": 164
           }
         },
         "eligible": true,
@@ -1292,8 +1292,8 @@
             "bytes": 539,
             "commandTokens": 18,
             "exit": 0,
-            "outputTokens": 204,
-            "tokens": 222
+            "outputTokens": 206,
+            "tokens": 224
           }
         },
         "eligible": true,
@@ -1306,10 +1306,10 @@
         "counts": {
           "legacy": {
             "bytes": 1985,
-            "commandTokens": 76,
+            "commandTokens": 78,
             "exit": 1,
             "outputTokens": 605,
-            "tokens": 681
+            "tokens": 683
           },
           "raw": {
             "bytes": 1985,
@@ -1322,8 +1322,8 @@
             "bytes": 332,
             "commandTokens": 18,
             "exit": 1,
-            "outputTokens": 133,
-            "tokens": 151
+            "outputTokens": 135,
+            "tokens": 153
           }
         },
         "eligible": true,
@@ -1336,10 +1336,10 @@
         "counts": {
           "legacy": {
             "bytes": 1885,
-            "commandTokens": 74,
+            "commandTokens": 76,
             "exit": 0,
             "outputTokens": 565,
-            "tokens": 639
+            "tokens": 641
           },
           "raw": {
             "bytes": 1885,
@@ -1352,8 +1352,8 @@
             "bytes": 189,
             "commandTokens": 16,
             "exit": 0,
-            "outputTokens": 81,
-            "tokens": 97
+            "outputTokens": 83,
+            "tokens": 99
           }
         },
         "eligible": true,
@@ -1374,13 +1374,13 @@
     "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
     "promptfoo": "0.128.0",
     "recovered": 37,
-    "seconds": 6.777,
+    "seconds": 6.43,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base",
     "totals": {
-      "legacy": 1333044,
+      "legacy": 1333076,
       "raw": 1339064,
-      "v4": 21289
+      "v4": 21363
     },
     "workload_sha256": "f03edb2d1f059deecc044f3fc7ac4cb4775c61547bf616e6a58953ab8051a134"
   },
@@ -1393,17 +1393,17 @@
     "savings": true
   },
   "latency": {
-    "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+    "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
     "logical_cpus": 8,
     "n": 500,
-    "p100_ms": 5.7266,
-    "p50_ms": 2.6494,
-    "p95_ms": 3.2988,
-    "p99_ms": 4.3656
+    "p100_ms": 4.0548,
+    "p50_ms": 2.5619,
+    "p95_ms": 2.9101,
+    "p99_ms": 3.4711
   },
   "llm": {
     "auth": "ChatGPT",
-    "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+    "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
     "cases": {
       "browser-fail": {
         "raw": true,
@@ -1495,13 +1495,13 @@
       "rtk": 9,
       "v4": 12
     },
-    "seconds": 92.594,
+    "seconds": 94.194,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base"
   },
   "race": {
     "arch": "amd64",
-    "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+    "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
     "go": "go1.27.5",
     "os": "linux",
     "packages": 18,
@@ -1628,7 +1628,7 @@
     },
     "validation": {
       "adapter_sha256": "1fb733935c0ce3563a581d4c8bd4c7858bc27439cacf7795f56d383380b1a91c",
-      "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+      "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
       "legacy_sha256": "7f09b2dd06a6c13b317a2ef57445fe6f2a01ce9d321850e5c3cef8da94f2a54d",
       "tiktoken": "0.14.0",
       "tokenizer": "o200k_base"
@@ -1636,7 +1636,7 @@
   },
   "rtk": {
     "assertions": 113,
-    "binary_sha256": "74ecd617da371d682e6b81a26efefe92ee19aba4f494a03ed72741b61b7ec3ea",
+    "binary_sha256": "1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c",
     "cases": {
       "branch": {
         "eligible": false,
@@ -2660,7 +2660,7 @@
     "promptfoo": "0.128.0",
     "rtk_sha256": "4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14",
     "rtk_version": "rtk 1.4.0",
-    "seconds": 3.172,
+    "seconds": 3.002,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base",
     "totals": {
@@ -2673,9 +2673,9 @@
     "binary_sha256": "4ee73ed576a0c1a5202d939aad45f80d03e2549f42a5151cbc3f68fd726ecb14",
     "logical_cpus": 8,
     "n": 500,
-    "p100_ms": 22.6781,
-    "p50_ms": 12.0131,
-    "p95_ms": 14.5394,
-    "p99_ms": 18.5516
+    "p100_ms": 18.8724,
+    "p50_ms": 11.8883,
+    "p95_ms": 13.4641,
+    "p99_ms": 14.8419
   }
 }

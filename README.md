@@ -21,7 +21,7 @@ The stateless PreToolUse hook inserts `<absolute-pith-path> exec --` at eligible
 
 For captured output, `pith exec` summarizes test and lint noise, groups native searches, outlines long source files and condenses Git output. It delivers native bytes unless the result including its footer saves at least 15% and 80 bytes. A terminal or `PITH_RAW=1` passes the command through directly.
 
-**Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Local SQLite aggregates use `PITH_STORAGE_PATH` or `~/.pith`. See [privacy and retention](PRIVACY.md).
+**Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Native SQLite aggregates use `PITH_STORAGE_PATH`, then `PITH_STORAGE`, then `~/.pith`. Reports include native counters even when legacy configuration redirects history elsewhere. See [privacy and retention](PRIVACY.md).
 
 [Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command and an [RTK comparison](BENCHMARK_RESULTS.md#rtk-comparison). The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
 
@@ -200,7 +200,7 @@ Pith includes an interactive web dashboard to visualize your token savings and d
 - `pith gain` shows net token savings, including wrapper losses.
 - `pith discover` shows parser decisions and unparsed families.
 - `pith discover --rollouts` ranks opportunities from existing Codex sessions.
-- `pith reset --all`: Clear all telemetry data.
+- `pith reset --all` clears telemetry in the selected store. Recovery files are independent.
 - `pith update`: Auto-update to the latest version.
 
 

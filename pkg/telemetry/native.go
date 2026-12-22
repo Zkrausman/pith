@@ -1,12 +1,14 @@
 package telemetry
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"pith/pkg/rewrite"
 )
@@ -24,8 +26,21 @@ const nativeSchema = `CREATE TABLE IF NOT EXISTS native_totals (
 
 // Local gain includes the native counters. Sync, history and export operate on
 // the legacy executions table alone.
-const accountingRows = `(SELECT command, original_tokens, compressed_tokens, source, harness, model, input_cost_per_million FROM executions
-    UNION ALL SELECT family, input_tokens, output_tokens + rewrite_tokens, 'codex-wrapper-private', 'codex', 'unknown', NULL FROM native_totals)`
+func (t *Telemetry) accountingRows() (string, []any) {
+	const base = `(SELECT command, original_tokens, compressed_tokens, source, harness, model, input_cost_per_million FROM executions
+    UNION ALL SELECT family, input_tokens, output_tokens + rewrite_tokens, 'codex-wrapper-private', 'codex', 'unknown', NULL FROM native_totals`
+	if len(t.extraNative) == 0 {
+		return base + ")", nil
+	}
+	// Include the other store's bounded snapshot as query parameters. No
+	// cross-database writes, persistent attachments or connection-local state.
+	args := make([]any, 0, 3*len(t.extraNative))
+	for _, r := range t.extraNative {
+		args = append(args, r.Family, r.Input, r.Delivered())
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("(?,?,?),", len(t.extraNative)), ",")
+	return base + ` UNION ALL SELECT column1, column2, column3, 'codex-wrapper-private', 'codex', 'unknown', NULL FROM (VALUES ` + placeholders + "))", args
+}
 
 type NativeTotals struct {
 	Parser, Reason                                         string
@@ -65,7 +80,87 @@ func (r NativeRow) Delivered() int64 { return r.Output + r.Rewrite }
 func (r NativeRow) Saved() int64     { return r.Input - r.Delivered() }
 
 func (t *Telemetry) NativeRows() ([]NativeRow, error) {
-	return nativeRows(t.DB, true)
+	rows, err := nativeRows(t.DB, true)
+	if err != nil {
+		return nil, err
+	}
+	return mergeNative(rows, t.extraNative), nil
+}
+
+// NewAccounting opens the selected legacy store and includes native counters
+// from a separate store in reporting queries only. History is never copied.
+func NewAccounting(storage, native string) (*Telemetry, error) {
+	t, err := NewTelemetry(storage)
+	if err != nil {
+		return nil, err
+	}
+	t.extraNative, err = additionalNative(storage, native)
+	if err != nil {
+		t.Close()
+		return nil, err
+	}
+	return t, nil
+}
+
+// ReadAccountingNative combines both stores without initializing either one.
+func ReadAccountingNative(storage, native string) ([]NativeRow, error) {
+	rows, err := ReadNativeRows(storage)
+	if err != nil {
+		return nil, err
+	}
+	extra, err := additionalNative(storage, native)
+	if err != nil {
+		return nil, err
+	}
+	return mergeNative(rows, extra), nil
+}
+
+// additionalNative recognizes directory aliases and hard links, so a single
+// physical database never contributes twice.
+func additionalNative(storage, native string) ([]NativeRow, error) {
+	if native == "" || storage == "" || filepath.Clean(storage) == filepath.Clean(native) {
+		return nil, nil
+	}
+	a, err := os.Stat(filepath.Join(storage, "pith.db"))
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	b, err := os.Stat(filepath.Join(native, "pith.db"))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if a != nil && os.SameFile(a, b) {
+		return nil, nil
+	}
+	return ReadNativeRows(native)
+}
+
+func mergeNative(rows, extra []NativeRow) []NativeRow {
+	if len(extra) == 0 {
+		return rows
+	}
+	type key struct{ family, parser, reason string }
+	totals := make(map[key]NativeRow)
+	for _, r := range append(rows, extra...) {
+		k := key{r.Family, r.Parser, r.Reason}
+		old := totals[k]
+		r.Executions += old.Executions
+		r.Input += old.Input
+		r.Output += old.Output
+		r.Rewrite += old.Rewrite
+		totals[k] = r
+	}
+	merged := make([]NativeRow, 0, len(totals))
+	for _, r := range totals {
+		merged = append(merged, r)
+	}
+	slices.SortFunc(merged, func(a, b NativeRow) int {
+		return cmp.Or(cmp.Compare(b.Input, a.Input), cmp.Compare(a.Family, b.Family), cmp.Compare(a.Parser, b.Parser), cmp.Compare(a.Reason, b.Reason))
+	})
+	return merged
 }
 
 // ReadNativeRows is for offline discovery. It must not create or upgrade a DB,
@@ -128,18 +223,30 @@ func validNativeLabel(parser, reason string) bool {
 		slices.Contains([]string{"reduced", "unchanged", "below_threshold", "tee_unavailable", "oversize"}, reason)
 }
 
+// NativeStorage is shared by the writer and accounting commands. Native exec
+// need not read legacy config.json to locate its private counters.
+func NativeStorage() (string, error) {
+	if dir := os.Getenv("PITH_STORAGE_PATH"); dir != "" {
+		return dir, nil
+	}
+	if dir := os.Getenv("PITH_STORAGE"); dir != "" {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".pith"), nil
+}
+
 func RecordNative(argv []string, m NativeTotals) error {
 	family := rewrite.Family(argv)
 	if family == "" || !validNativeLabel(m.Parser, m.Reason) {
 		return errors.New("invalid accounting labels")
 	}
-	storage := os.Getenv("PITH_STORAGE_PATH")
-	if storage == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return err
-		}
-		storage = filepath.Join(home, ".pith")
+	storage, err := NativeStorage()
+	if err != nil {
+		return err
 	}
 	if err := os.MkdirAll(storage, 0700); err != nil {
 		return err

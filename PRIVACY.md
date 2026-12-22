@@ -8,7 +8,9 @@ When `pith exec` shortens a capture, the footer identifies a **local, unredacted
 
 Use `PITH_RAW=1` to bypass capture. A terminal, a failed recovery write, or a capture larger than the ring budget also delivers native output. `pith reset --all` does not remove the separate recovery directory. Delete individual recovery files when no longer needed.
 
-Native SQLite accounting is local and best effort. The `native_totals` table records fixed family, parser and reason labels, execution counts, exact byte totals, estimated input, output and wrapper tokens, added wrapper bytes and elapsed command milliseconds. It contains no arguments, output, recovery paths or per-invocation timestamps. `pith gain` charges output plus wrapper tokens. The additive `rewrite_tokens` migration initializes old rows to zero because the prefix text was never retained. Legacy JSONL export and sync omit native totals. `PITH_STORAGE_PATH` selects the native directory, defaulting to `~/.pith`.
+Native SQLite accounting is local and best effort. The `native_totals` table records fixed family, parser and reason labels, execution counts, exact byte totals, estimated input, output and wrapper tokens, added wrapper bytes and elapsed command milliseconds. It contains no arguments, output, recovery paths or per-invocation timestamps. `pith gain` charges output plus wrapper tokens. The additive `rewrite_tokens` migration initializes old rows to zero because the prefix text was never retained. Legacy JSONL export and sync omit native totals.
+
+Native accounting uses `PITH_STORAGE_PATH`, then `PITH_STORAGE`, then `~/.pith`. A saved legacy `storage_path` can point to a different database. In this case `gain` and `discover` include a read-only snapshot of the separate native counters. They check file identity to avoid counting aliases twice and never copy rows between stores. Setting only `PITH_STORAGE_PATH` restricts both reports to that store. A reset remains scoped to the selected database.
 
 ## Offline discovery
 

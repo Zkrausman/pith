@@ -181,3 +181,53 @@ func TestLegacyOutputMigration(t *testing.T) {
 		tel.Close()
 	}
 }
+
+func TestAdditionalNativeAccountsOnce(t *testing.T) {
+	base := t.TempDir()
+	a, b := filepath.Join(base, "one"), filepath.Join(base, "two")
+	record := func(dir string) {
+		t.Helper()
+		t.Setenv("PITH_STORAGE_PATH", dir)
+		if err := RecordNative([]string{"cat", "private"}, NativeTotals{Parser: "outline", Reason: "unchanged", InputTokens: 10, OutputTokens: 10, RewriteTokens: 6}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record(a)
+	record(b)
+	for _, pair := range []struct {
+		other string
+		n     int
+	}{{a, 1}, {b, 2}, {filepath.Join(base, "absent"), 1}} {
+		tel, err := NewAccounting(a, pair.other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := pair.n
+		if x, y, err := tel.GetStats(SourceCodexWrapperPrivate); err != nil || x != n*10 || y != n*16 {
+			t.Fatal(x, y, err)
+		}
+		if x, y, err := tel.GetStats("pi"); err != nil || x != 0 || y != 0 {
+			t.Fatal(x, y, err)
+		}
+		if rows, err := tel.GetStatsByCommand(SourceCodexWrapperPrivate); err != nil || len(rows) != 1 || rows[0].Compressed != n*16 {
+			t.Fatal(rows, err)
+		}
+		if rows, err := tel.GetHarnesses(); err != nil || len(rows) != 1 || rows[0] != "codex" {
+			t.Fatal(rows, err)
+		}
+		if rows, err := tel.GetSources(); err != nil || len(rows) != 1 || rows[0] != SourceCodexWrapperPrivate {
+			t.Fatal(rows, err)
+		}
+		if rows, err := tel.NativeRows(); err != nil || len(rows) != 1 || rows[0].Executions != int64(n) || rows[0].Saved() != int64(-6*n) {
+			t.Fatal(rows, err)
+		}
+		tel.Close()
+	}
+	alias := filepath.Join(base, "alias")
+	if err := os.Symlink(a, alias); err == nil {
+		rows, err := ReadAccountingNative(alias, a)
+		if err != nil || len(rows) != 1 || rows[0].Input != 10 {
+			t.Fatal(rows, err)
+		}
+	}
+}

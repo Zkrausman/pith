@@ -594,23 +594,29 @@ func runConfig(cmd *cobra.Command, args []string) error {
 	return cfg.InteractiveConfig(names)
 }
 
-func accountingConfig() (*config.Config, error) {
+func accountingConfig() (*config.Config, string, error) {
 	cfg, err := config.LoadConfig()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if dir := os.Getenv("PITH_STORAGE_PATH"); dir != "" && os.Getenv("PITH_STORAGE") == "" {
-		cfg.StoragePath = dir
+	// A saved legacy storage_path can point elsewhere. Native exec uses its
+	// private default independently. Never cross explicit isolation boundaries.
+	native, err := telemetry.NativeStorage()
+	if err != nil {
+		return nil, "", err
 	}
-	return cfg, nil
+	if cfg.StoragePath == "" || (os.Getenv("PITH_STORAGE_PATH") != "" && os.Getenv("PITH_STORAGE") == "") {
+		cfg.StoragePath = native
+	}
+	return cfg, native, nil
 }
 
 func runGain(cmd *cobra.Command, args []string) error {
-	cfg, err := accountingConfig()
+	cfg, nativeDir, err := accountingConfig()
 	if err != nil {
 		return err
 	}
-	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
+	tel, err := telemetry.NewAccounting(cfg.StoragePath, nativeDir)
 	if err != nil {
 		return err
 	}
@@ -754,7 +760,7 @@ func printNativeRows(cmd *cobra.Command, title string, rows []telemetry.NativeRo
 }
 
 func runDiscover(cmd *cobra.Command, args []string) error {
-	cfg, err := accountingConfig()
+	cfg, nativeDir, err := accountingConfig()
 	if err != nil {
 		return errors.New("cannot read Pith configuration")
 	}
@@ -777,7 +783,7 @@ func runDiscover(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return errors.New("cannot locate Codex sessions")
 		}
-		native, err := telemetry.ReadNativeRows(cfg.StoragePath)
+		native, err := telemetry.ReadAccountingNative(cfg.StoragePath, nativeDir)
 		if err != nil {
 			return errors.New("cannot read native counters")
 		}
@@ -787,7 +793,7 @@ func runDiscover(cmd *cobra.Command, args []string) error {
 		}
 		return report.Print(cmd.OutOrStdout(), limit)
 	}
-	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
+	tel, err := telemetry.NewAccounting(cfg.StoragePath, nativeDir)
 	if err != nil {
 		return err
 	}
