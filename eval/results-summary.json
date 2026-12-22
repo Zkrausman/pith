@@ -1335,12 +1335,12 @@
   },
   "latency": {
     "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
-    "logical_cpus": 1,
+    "logical_cpus": 8,
     "n": 500,
-    "p100_ms": 5.7305,
-    "p50_ms": 2.8856,
-    "p95_ms": 3.2961,
-    "p99_ms": 3.6974
+    "p100_ms": 5.9344,
+    "p50_ms": 2.1173,
+    "p95_ms": 3.0339,
+    "p99_ms": 3.4481
   },
   "llm": {
     "auth": "ChatGPT",
@@ -1411,6 +1411,15 @@
     "seconds": 80.716,
     "tiktoken": "0.14.0",
     "tokenizer": "o200k_base"
+  },
+  "pinned_latency": {
+    "binary_sha256": "b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab",
+    "logical_cpus": 1,
+    "n": 500,
+    "p100_ms": 5.7305,
+    "p50_ms": 2.8856,
+    "p95_ms": 3.2961,
+    "p99_ms": 3.6974
   },
   "race": {
     "arch": "amd64",

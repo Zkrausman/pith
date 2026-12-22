@@ -11,7 +11,7 @@ Pith v4.1.0 saved **1,317,748 tokens (98.40%)** on 39 eligible synthetic cases. 
 | Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | 98.40% vs 0.46% | Pass |
 | Local replay | ≥500 completed pairs, ≥50% on eligible volume | 1,405 pairs, 82 attributable and eligible, 63.27% saved | Pass |
 | Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw 12/12, v4 12/12, $0.00 paid API | Pass |
-| Cold process | p95 <5 ms | 3.2961 ms over 500 processes with one CPU available | Pass |
+| Cold process | p95 <5 ms | 3.0339 ms over 500 processes without CPU pinning | Pass |
 
 ## Track 1 · Raw, installed v3.5.1 and v4
 
@@ -74,10 +74,11 @@ All times below are in milliseconds. Each sample includes process creation, stdi
 
 | Run | CPUs available | Starts | Median | p95 | p99 | Maximum |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Gate measurement | 1 | 500 | 2.8856 | 3.2961 | 3.6974 | 5.7305 |
+| Gate measurement | 8 | 500 | 2.1173 | 3.0339 | 3.4481 | 5.9344 |
+| Pinned to one CPU | 1 | 500 | 2.8856 | 3.2961 | 3.6974 | 5.7305 |
 | Unpinned under contention | 8 | 500 | 4.1392 | 6.5746 | 7.7796 | 8.1322 |
 
-The gate run measured the executable with one CPU available. The separate unpinned run during CPU contention measured 6.5746 ms p95. The 5 ms target is sensitive to host load.
+The gate run measured the executable without CPU pinning. The separate unpinned run during CPU contention measured 6.5746 ms p95. The 5 ms target is sensitive to host load.
 
 The measured executable was built with go1.26.8 on linux/amd64 and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `b2792c20daaac816ab21353c8c88b74a5823662c721ac6b8b618c842fa54f5ab`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
 
