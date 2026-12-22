@@ -8,7 +8,13 @@ When `pith exec` shortens a capture, the footer identifies a **local, unredacted
 
 Use `PITH_RAW=1` to bypass capture. A terminal, a failed recovery write, or a capture larger than the ring budget also delivers native output. `pith reset --all` does not remove the separate recovery directory. Delete individual recovery files when no longer needed.
 
-Native SQLite accounting is local and best effort. The `native_totals` table records fixed family, parser and reason labels, execution counts, exact byte totals, estimated token totals, added wrapper bytes and elapsed command milliseconds. It contains no arguments, output, recovery paths or per-invocation timestamps. `pith gain` includes these totals. Legacy JSONL export and sync omit them. `PITH_STORAGE_PATH` selects the native directory, defaulting to `~/.pith`.
+Native SQLite accounting is local and best effort. The `native_totals` table records fixed family, parser and reason labels, execution counts, exact byte totals, estimated input, output and wrapper tokens, added wrapper bytes and elapsed command milliseconds. It contains no arguments, output, recovery paths or per-invocation timestamps. `pith gain` charges output plus wrapper tokens. The additive `rewrite_tokens` migration initializes old rows to zero because the prefix text was never retained. Legacy JSONL export and sync omit native totals. `PITH_STORAGE_PATH` selects the native directory, defaulting to `~/.pith`.
+
+## Offline discovery
+
+Only `pith discover --rollouts` reads local Codex session JSONL. The scanner parses static commands and outputs in memory, ignores symlink entries, and opens existing native counters read-only. No JavaScript or shell is evaluated. It creates no database, recovery files, history entries or sample index. Output is limited to normalized labels, decision counts and aggregate token measurements. Neither the command text, arguments, file paths, call IDs nor the captured output are printed. Even aggregate tool usage can be sensitive. Review it before sharing.
+
+`--days` limits replay by the call timestamp. Native aggregates span the lifetime of the counters. The views may overlap and should not be added. The separate legacy `discover --details` option shows bounded redacted command history and cannot be combined with rollout discovery.
 
 ## Legacy diagnostics
 

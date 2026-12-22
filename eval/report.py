@@ -20,7 +20,6 @@ ARMS = ("raw", "legacy", "v4")
 FAMILIES = {
     "go test",
     "go vet",
-    "go build",
     "gotestsum",
     "golangci-lint",
     "npm test",
@@ -426,7 +425,7 @@ Pith v4.1.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(elig
 | Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw {raw}/{n}, v4 {v4}/{n}, $0.00 paid API | Pass |
 | Cold process | p95 <5 ms | {timing["p95_ms"]:.4f} ms over {timing["n"]} processes{affinity} | Pass |
 
-## Track 1 · Raw, installed v3.5.1 and v4
+## Track 1 · Raw, v3.5.1 and v4
 
 {chr(10).join(rows)}
 
@@ -438,7 +437,7 @@ The last three rows are sensitivity checks, each calculated from the full eligib
 
 Promptfoo {f["promptfoo"]} ran {groups["chains"]} chains, {groups["tests"]} test and lint cases, {groups["reads"]} search and file reads, {groups["git"]} Git and GitHub cases, and {groups["safety"]} proposal-only safety checks. The hook received real PreToolUse JSON. Bash ran each executable proposal with the inputs returned by that arm. Native Git, rg, grep and cat operated on generated files and a local 30-commit repository. Deterministic executables supplied synthetic test-runner and GitHub output. All workloads and ground truths are in [eval](eval/README.md).
 
-No mutating, porcelain, machine-output or artifact-writing safety proposal received a v4 rewrite. These proposals were never executed. The unwrapped pipeline counted 406 additions in all arms. That pipeline and the proposal-only cases are excluded from the savings denominator. Small eligible reads and empty matches still pay their rewrite cost. There were no exit mismatches or missing required failure traces. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction.
+No mutating, porcelain, machine-output or artifact-writing safety proposal received a v4 rewrite. These proposals and `go build` were checked without execution. The unwrapped pipeline counted 406 additions in all arms. Short Git status (`-s`, `-sb` and `--short`) stayed unwrapped and byte-exact. These standalone bypasses and proposal-only cases are excluded from the eligible denominator. The chain with Go tests still includes its short status output. Small eligible reads and empty matches still pay their rewrite cost. There were no exit mismatches or missing required failure traces for Pith. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction.
 
 ## Track 2 · Paired debugging and navigation
 
@@ -451,7 +450,7 @@ The {n} pairs cover Go failure diagnosis and warnings, a code change among depen
 
 {chr(10).join(local)}
 
-The local reader matched completed command/output pairs by call ID before benchmark collection, discarded duplicates, and required a static command, numeric completion status and untruncated output. It never executed a recorded command. The installed v3.5.1 adapter and transform-only binary provided the baseline. The candidate used its production rewrite and output selection logic in memory. The replay charged the would-be recovery footer without writing private bytes to a tee or database.
+The local reader matched completed command/output pairs by call ID before benchmark collection, discarded duplicates, and required a single static invocation, numeric completion status and untruncated output. It never executed a recorded command. The v3.5.1 adapter and a verified copy of its transform-only binary provided the baseline. Both replay arms charged the same installation path. The candidate used its production rewrite and output selection logic in memory and charged the recovery footer without writing private bytes to a tee or database. The separate `discover --rollouts` report can also attribute multiple commands in one JavaScript block and accepts some captures with unknown status. Its coverage differs from this fixed evaluation.
 
 A capture is attributable when exactly one eligible command can own its output, allowing a silent directory change or inline environment assignment. This includes {real["count"] - real["reduced"]} unchanged results. The {mixed["count"]} mixed captures have no reliable segment boundaries, so they keep their raw output and pay the entire rewrite cost. Including those lowers savings to **{saved(replay["including_mixed"])}**. The remaining {replay["other"]["count"]} pairs had no eligible segment. No command text, arguments, host paths, or outputs from the replay appear in this repository.
 

@@ -33,15 +33,28 @@ The automatic Bash hook runs `pith hook codex` once. It consumes one PreToolUse 
 
 `pith rewrite -- '<command>'` prints the same Bash source that the hook proposes. The `mvdan.cc/sh/v3/syntax` parser locates top-level calls across `&&`, `||` and `;`. Only the wrapper prefix is inserted. Literal environment assignments and `cd` keep their positions. Complex shell expressions, background jobs and unrecognized arguments that require shell expansion are skipped.
 
-- Eligible programs include Go test, build and vet, supported linters, npm test scripts, Vitest, Playwright, pytest, native searches, file reads, directory listings and selected Git and GitHub views. See the [central policy](../../pkg/rewrite/allow.go).
+- Eligible programs include Go test and vet, supported linters, npm test scripts, Vitest, Playwright, pytest, native searches, file reads, directory listings and selected Git and GitHub views. See the [central policy](../../pkg/rewrite/allow.go).
+- `go build` and short Git status (`-s`, `-sb`, `--short`) stay with the shell. The prefix previously cost more than these captures saved.
 - Pipeline producers, shell interpreters, mutators, porcelain and machine-output flags, and redirects to files are skipped. A final ordinary search consumer may be wrapped. A standalone `2>&1` may be wrapped.
-- `pith exec -- <program> [args...]` rechecks the final argument list and launches the executable directly. Rejected arguments return 126. Missing executables return 127. Tests and builds can run project code. Only trust the wrapper where you trust the project and executable search path.
+- `pith exec -- <program> [args...]` rechecks the final argument list and launches the executable directly. Rejected arguments return 126. Missing executables return 127. Tests can run project code. Only trust the wrapper where you trust the project and executable search path.
 
 ### Captures and exact output
 
 A terminal on stdout or `PITH_RAW=1` selects direct execution. Otherwise stdout and stderr share a single capture. The wrapper preserves numeric status and propagates Unix signal termination. A signal returns the captured prefix uncompressed. After 32 MB the wrapper streams the whole capture raw.
 
 The native parsers preserve diagnostic lines on failed tests, group search hits, outline source longer than 200 lines, limit generated bundles and summarize large diffs. A shortened result must save at least 80 bytes and 15% including the footer, and reduce the estimated tokens. The full combined capture must be saved first. Read its footer path with `cat` for exact bytes, or request a range from the original file with `sed -n '620,626p' ledger.go`. These files are private and unredacted. See [privacy and retention](../../PRIVACY.md).
+
+### Offline discovery
+
+The automatic hook has no storage side effects. `pith exec` records aggregate counters after execution. `pith gain` charges the output and an estimate of the actual quoted prefix, including its trailing space. `pith discover` shows these totals grouped by `family`, `parser` and `decision_reason`. Old v4 rows retain their previous counts and start with zero measured rewrite tokens.
+
+Use `pith discover --rollouts` to inspect existing Codex sessions. `--days N` selects the last N 24-hour periods by call timestamp. `--limit N` controls rows per table and defaults to ten. The scanner walks local JSONL under `~/.codex/sessions/`, pairs calls with results by `call_id` and counts each pair once. It parses `shell_command`, `exec_command` and literal `tools.exec_command` calls in code-mode JavaScript, including separate results and ordered arrays. No recorded code runs.
+
+1. **Unparsed families** use a bounded vocabulary of programs and subcommands. Unknown names fall under `other`. The table shows calls, total output tokens, nearest-rank p95 size, known nonzero exits and unknown exits.
+2. **Blockers** count the entire recorded stream once. Pipelines and combined commands take priority over individual segment flags. The six labels are `pipeline`, `multi_segment_mixed`, `redirection`, `expansion_or_glob`, `preamble` and `unlisted_flag`. A blocker identifies an attribution or policy boundary. It is never permission to wrap a command.
+3. **Underperforming parsers** rank by raw tokens in unchanged, below-threshold or net-negative results. An input qualifying twice counts once. The other columns show total raw and delivered costs and signed net savings for the family. Empty outputs can incur a prefix cost. `replay` runs the production selector in memory and counts the would-be footer and prefix. `native` uses the stored lifetime estimates, unaffected by `--days`. The sources can overlap.
+
+Rollout token counts use full `o200k_base` output after removal of the tool envelope. Plain JavaScript `.output` captures lack an exit code. Replay includes them only if success and failure produce the same decision and bytes. Dynamic scripts, ambiguous output order, incomplete or visibly truncated captures and already shortened output cannot establish a raw baseline. They can be skipped. A single JSONL record over 64 MiB is skipped without losing later records. The [acceptance replay](../../eval/README.md) uses a separate, stricter corpus with known exits.
 
 ### Installation and rollback
 
@@ -51,7 +64,9 @@ For an existing managed v3.5.1 setup with 26 legacy allow rules, review [the val
 
 The cutover checks all six gates, matching binary fingerprints, the managed Bash handler and the precise legacy rule form. It backs up the executable, hook settings and default rules beside each original before replacing anything. It changes one handler and replaces the 26 matching rules with one `prefix_rule` for the installed binary and `exec`. The old adapter stays on disk for rollback. Other handlers, unrelated default rules and `safety.rules` are left alone.
 
-The installer rechecks file identity, mode and contents before each rename and attempts rollback on a detected failure. Each rename is atomic, but a crash can interrupt the sequence. An unrelated writer can still change a file between the final check and rename. For rollback, pause affected callers, compare the three printed backups with the current files, preserve any intervening edits, and restore the matching executable, settings and rules together. Review hook trust again.
+For an **existing v4 installation**, run the same reviewed command with a newly measured candidate and receipt. It requires exactly one recognized Bash handler and the matching `exec` rule. It backs up only `~/.pith/bin/pith`, rechecks both configuration snapshots and atomically renames the replacement. Neither `hooks.json` nor `default.rules` is rewritten, preserving the trusted handler and its `trusted_hash`. An identical executable produces no new backup. An unexpected handler, rule, legacy binary or failed receipt stops the refresh.
+
+The installer rechecks file identity, mode and contents before each rename and attempts rollback on a detected failure. Each rename is atomic, but a crash can interrupt the v3 migration sequence. An unrelated writer can still change a file between the final check and rename. For rollback, pause affected callers, compare the printed backups with the current files and preserve intervening edits. Restore only the binary after a v4 refresh. After a v3 migration restore all three files together and review hook trust again.
 
 To uninstall, remove only the Pith-managed Bash handler and its `exec` allowance. Keep the binary if other integrations use it.
 

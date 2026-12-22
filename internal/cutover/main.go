@@ -40,6 +40,10 @@ func main() {
 		fmt.Println("Already installed.")
 		return
 	}
+	if len(backups) == 1 {
+		fmt.Println("Updated the validated Pith v4 binary. Codex hooks and rules are unchanged.")
+		return
+	}
 	fmt.Println("Pith v4 installed. Review the managed Bash handler in Codex /hooks before trusting it.")
 }
 

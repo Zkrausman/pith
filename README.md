@@ -7,6 +7,8 @@
 
 ## Native Codex hook
 
+Read the [v4.1.0 upgrade notes](docs/release-notes/v4.1.0.md) for the cumulative changes since v3.0.7. Existing managed v4 installations can use the [validated binary refresh](integrations/codex/README.md#installation-and-rollback) without rewriting Codex settings or rules.
+
 The v4 command path runs in a pure-Go binary. The module selects Go 1.27.5 for builds and retains Go 1.26.1 as the minimum. Build and preview a rewrite without installing anything.
 
 ```bash
@@ -15,13 +17,25 @@ CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' 
 printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"git status; git diff"}}' | ./pith hook codex
 ```
 
-The hook inserts `<absolute-pith-path> exec --` at eligible Bash command boundaries. It preserves the surrounding shell source. A producer in a pipe, an output file redirect, a mutating Git subcommand or a machine-readable status request stays with Bash. See the [Codex command policy and manual upgrade](integrations/codex/README.md#native-codex-pretooluse).
+The stateless PreToolUse hook inserts `<absolute-pith-path> exec --` at eligible Bash command boundaries. It leaves `git status -sb` in the example untouched and wraps only the Go test. Pipeline producers, file output redirects, mutating Git commands, machine-readable output, `go build` and short Git status stay with Bash. The hook performs no database or disk writes and needs no PostToolUse handler. See the [Codex command policy](integrations/codex/README.md#native-codex-pretooluse).
 
 For captured output, `pith exec` summarizes test and lint noise, groups native searches, outlines long source files and condenses Git output. It delivers native bytes unless the result including its footer saves at least 15% and 80 bytes. A terminal or `PITH_RAW=1` passes the command through directly.
 
 **Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Local SQLite aggregates use `PITH_STORAGE_PATH` or `~/.pith`. See [privacy and retention](PRIVACY.md).
 
 [Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command and an [RTK comparison](BENCHMARK_RESULTS.md#rtk-comparison). The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
+
+## Finding costly output
+
+`pith gain` includes estimated wrapper tokens in delivered cost. An empty response with an eight-token prefix therefore saves **−8 tokens**. `pith discover` shows the native counters by family, parser and decision, including unchanged output. Existing v4 databases upgrade in place. Historical rows lack a prefix token count and contribute zero until new measurements arrive.
+
+```sh
+pith discover --rollouts --days 7 --limit 15
+```
+
+This reads local `~/.codex/sessions/` files offline. Omit `--days` for all available sessions. Each table ranks output by token volume. The first shows unparsed commands, including p95 size and failure counts. The second groups known tools by the Bash or flag rule that prevented reliable attribution. The third shows unchanged, below-threshold and net-negative results, with replay and lifetime SQLite rows labeled separately.
+
+The scanner counts full captured text using `o200k_base`. It never runs a recorded shell command or JavaScript program, calls a model, or saves samples. A repeated call ID counts once. Unattributable results are skipped and unknown exit statuses are reported separately. See [how to interpret the tables](integrations/codex/README.md#offline-discovery).
 
 ## Other features
 
@@ -183,8 +197,9 @@ Pith includes an interactive web dashboard to visualize your token savings and d
 ## ⌨️ CLI Usage
 - `pith <command>`: Proxy any command manually.
 - `pith config`: Toggle parsers on/off.
-- `pith gain`: View total tokens saved.
-- `pith discover`: See unparsed commands costing you tokens.
+- `pith gain` shows net token savings, including wrapper losses.
+- `pith discover` shows parser decisions and unparsed families.
+- `pith discover --rollouts` ranks opportunities from existing Codex sessions.
 - `pith reset --all`: Clear all telemetry data.
 - `pith update`: Auto-update to the latest version.
 

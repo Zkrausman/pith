@@ -24,11 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 
 
-def baseline(adapter, binary, command, output, exit_code):
+def baseline(adapter, binary, installed, command, output, exit_code):
     # Use the installed hook's literal resolver and selector without running
     # its --run mode. The only child here is the pinned transform-only CLI.
     hook = adapter.rewrite_hook_input(
-        {"tool_name": "Bash", "tool_input": {"command": command}}, str(binary)
+        {"tool_name": "Bash", "tool_input": {"command": command}}, str(installed)
     )["hookSpecificOutput"]
     updated = hook.get("updatedInput", {}).get("command")
     if not updated:
@@ -52,13 +52,16 @@ def baseline(adapter, binary, command, output, exit_code):
 def run(args, temp):
     scratch = Path(temp)
     shell_path = os.environ["PATH"]
+    # Charge both simulated rewrites at the same installed path. The transform
+    # runs only the measured v3.5.1 executable, which can be a rollback copy.
+    installed = args.installed if os.access(args.installed, os.X_OK) else args.legacy
     env = {
         "PATH": shell_path,
         "HOME": temp,
         "PITH_STORAGE": temp,
         "PITH_STORAGE_PATH": temp,
         "PITH_TEE_DIR": str(scratch / "tee"),
-        "PITH_REPLAY_BINARY": str(args.legacy),
+        "PITH_REPLAY_BINARY": str(installed),
         "NODE_PATH": os.environ.get("NODE_PATH", str(ROOT / "eval" / "node_modules")),
     }
     executable = scratch / "selector"
@@ -143,7 +146,9 @@ def run(args, temp):
             key = r["Family"]
             raw = tokens(row["cmd"]) + tokens(row["output"])
             v4 = tokens(r["Command"]) + tokens(r["Output"])
-            old_cmd, old_output = baseline(legacy, args.legacy, row["cmd"], row["output"], row["exit"])
+            old_cmd, old_output = baseline(
+                legacy, args.legacy, installed, row["cmd"], row["output"], row["exit"]
+            )
             old = tokens(old_cmd) + tokens(old_output)
             inc = {
                 "count": 1,
@@ -169,8 +174,11 @@ def run(args, temp):
 def main():
     ap = argparse.ArgumentParser()
     home = Path(os.environ.get("PITH_EVAL_HOME", Path.home()))
+    ap.set_defaults(installed=home / ".pith/bin/pith")
     ap.add_argument("--sessions", type=Path, default=home / ".codex/sessions")
-    ap.add_argument("--legacy", type=Path, default=home / ".pith/bin/pith")
+    ap.add_argument(
+        "--legacy", type=Path, default=Path(os.environ.get("PITH_EVAL_LEGACY", home / ".pith/bin/pith"))
+    )
     ap.add_argument("--adapter", type=Path, default=home / ".pith/hooks/codex/pre_tool_use_pith.py")
     ap.add_argument("--archived", type=Path, default=home / ".codex/archived_sessions")
     ap.add_argument("--before", help="only use pairs completed before this UTC timestamp")

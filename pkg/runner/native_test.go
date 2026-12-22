@@ -9,8 +9,28 @@ import (
 	"testing"
 	"time"
 
+	"pith/pkg/rewrite"
 	"pith/pkg/tee"
+	"pith/pkg/telemetry"
 )
+
+func TestExecChargesQuotedPrefixOnEmptyOutput(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("POSIX cat")
+	}
+	dir := filepath.Join(t.TempDir(), "private")
+	t.Setenv("PITH_STORAGE_PATH", dir)
+	t.Setenv("PITH_RAW", "")
+	const executable = "/example/folder with 'quotes/pith"
+	if code := Exec([]string{"cat", os.DevNull}, executable); code != 0 {
+		t.Fatal(code)
+	}
+	rows, err := telemetry.ReadNativeRows(dir)
+	want := int64(EstimateBPE(rewrite.Prefix(executable)))
+	if err != nil || len(rows) != 1 || rows[0].Input != 0 || rows[0].Rewrite != want || rows[0].Saved() != -want {
+		t.Fatal(rows, want, err)
+	}
+}
 
 func TestNativeThresholdAndTeeFailure(t *testing.T) {
 	if !worthwhile(1000, 850) || worthwhile(1000, 851) || worthwhile(200, 121) || !worthwhile(200, 120) {

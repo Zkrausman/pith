@@ -2,10 +2,91 @@ package telemetry
 
 import (
 	"bytes"
+	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestNativePrefixMigration(t *testing.T) {
+	for _, first := range []string{"exec", "gain"} {
+		t.Run(first, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "private")
+			t.Setenv("PITH_STORAGE_PATH", dir)
+			if rows, err := ReadNativeRows(dir); err != nil || len(rows) != 0 {
+				t.Fatal(rows, err)
+			}
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Fatal("offline lookup created storage")
+			}
+			if err := os.Mkdir(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "pith.db")
+			if err := os.WriteFile(path, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := strings.Replace(nativeSchema, "rewrite_tokens INTEGER NOT NULL DEFAULT 0,", "", 1)
+			if _, err := db.Exec(old + `; INSERT INTO native_totals VALUES ('cat','outline','unchanged',2,8,8,2,2,32,7)`); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := ReadNativeRows(dir)
+			if err != nil || len(rows) != 1 || rows[0].Delivered() != 2 {
+				t.Fatal(rows, err)
+			}
+			var n int
+			if err := db.QueryRow("SELECT count(*) FROM pragma_table_info('native_totals') WHERE name='rewrite_tokens'").Scan(&n); err != nil || n != 0 {
+				t.Fatal("offline discovery mutated schema", n, err)
+			}
+			db.Close()
+			open := func() *Telemetry {
+				t.Helper()
+				tel, err := NewTelemetry(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return tel
+			}
+			if first == "gain" {
+				open().Close()
+			}
+			for range 2 {
+				if err := RecordNative([]string{"cat", "file"}, NativeTotals{Parser: "outline", Reason: "unchanged", InputTokens: 1, OutputTokens: 1, RewriteTokens: 7, RewriteBytes: 16}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tel := open()
+			defer tel.Close()
+			rows, err = ReadNativeRows(dir)
+			if err != nil || len(rows) != 1 || rows[0].Rewrite != 14 || rows[0].Executions != 4 || rows[0].Delivered() != 18 || rows[0].Saved() != -14 {
+				t.Fatal(rows, err)
+			}
+			if x, y, err := tel.GetStats(""); err != nil || x != 4 || y != 18 {
+				t.Fatal(x, y, err)
+			}
+			if r, err := tel.GetSavingsByModel(); err != nil || len(r) != 1 || r[0].FallbackTokens != -14 {
+				t.Fatal(r, err)
+			}
+			if r, err := tel.GetStatsByHarness(); err != nil || len(r) != 1 || r[0].Compressed != 18 {
+				t.Fatal(r, err)
+			}
+			if r, err := tel.GetStatsByCommand(""); err != nil || len(r) != 1 || r[0].Compressed != 18 {
+				t.Fatal(r, err)
+			}
+			if _, err := tel.DB.Exec("UPDATE native_totals SET family='private-unexpected-value'"); err != nil {
+				t.Fatal(err)
+			}
+			if r, err := ReadNativeRows(dir); err == nil || len(r) > 0 || strings.Contains(err.Error(), "private-unexpected-value") {
+				t.Fatal("unsafe labels")
+			}
+		})
+	}
+}
 
 func TestNativeAggregatesAreClosedAndPrivate(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "store")

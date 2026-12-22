@@ -29,6 +29,12 @@ only from a human-merged commit after applicable validation succeeds.
 
 ## Build and retained release set
 
+For [v4.1.0](release-notes/v4.1.0.md), review the [six local gates](../BENCHMARK_RESULTS.md)
+and run `python3 -B eval/report.py --check` before handoff. The receipt binds the
+local cutover candidate. Distribution binaries have their own builds, native
+smokes and signed checksum manifest. A local receipt cannot authenticate a
+downloaded package.
+
 On a release tag, the test job runs Go tests and Python publication unit tests
 before the native build matrix. Each package builds with CGO disabled and runs on its target platform.
 
@@ -36,7 +42,7 @@ before the native build matrix. Each package builds with CGO disabled and runs o
 | --- | --- | --- |
 | Linux amd64 | `ubuntu-latest` | `pith-linux-amd64` |
 | Windows amd64 | `windows-latest` | `pith-windows-amd64.exe` |
-| macOS arm64 | `macos-14` | `pith-darwin-arm64` |
+| macOS arm64 | `macos-15` | `pith-darwin-arm64` |
 
 All matrix builds and the `validation` aggregate must succeed before the release
 job. The release job requires **both a push event and a v-tag ref**; PR/main

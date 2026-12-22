@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] - 2026-12-22
 
+See the [cumulative upgrade notes since v3.0.7](docs/release-notes/v4.1.0.md) for integration, recovery and privacy changes.
+
 ### Added
 - Add `pith hook codex`, `pith rewrite` and `pith exec`. The native hook parses Bash and wraps eligible commands in foreground chains. The executor rechecks the expanded argument list.
 - Summarize common test, lint, search, source, lockfile and Git output. Store exact combined recovery bytes in a private, bounded ring before displaying any shortened answer.
 - Add three-arm Promptfoo measurements, paired Codex comprehension tests, a local aggregate replay and a manual, backup-first Codex migration.
 - Add an optional RTK comparison on the same synthetic commands, debugging questions and cold hook starts.
+- Show native family, parser and decision totals in `pith discover`. Add `pith discover --rollouts [--days N]` for offline ranking of unparsed commands, bypass reasons and weak parser results by full `o200k_base` output volume. This reads recorded calls as data without executing them.
+- Support receipt-validated v4 binary refreshes with an atomic replacement and a single backup. Leave the existing Codex handler, trust hash and rules intact.
 
 ### Changed
 - Replace the managed Python PreToolUse adapter with a Go handler. The separate explicit capture example remains available.
@@ -19,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stream local anomaly records with the Go JSON decoder. Distribution builds no longer require CGo or DuckDB.
 - Select Go 1.27.5 for builds, migrate the configuration screen to Bubble Tea, Bubbles and Lip Gloss v2, and update SQLite and terminal dependencies. Preserve parser selections and handle pasted settings and key releases.
 - Create a missing private configuration directory on the first explicit save in `pith config`.
+- Keep `go build` and short Git status (`-s`, `-sb`, `--short`) outside the wrapper. They remain untouched even in eligible chains.
+- Run the macOS arm64 package build and smoke checks on `macos-15`.
+
+### Fixed
+- Include the estimated native prefix cost in delivered tokens and display negative savings even for empty output. Existing v4 totals gain a `rewrite_tokens` counter with a zero default for unmeasured historical prefixes.
 
 ## [4.0.0] - 2026-10-29
 

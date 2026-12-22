@@ -16,6 +16,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"pith/internal/discover"
 	_ "pith/internal/hookentry"
 	"pith/pkg/advisor"
 	"pith/pkg/anomaly"
@@ -148,10 +149,14 @@ func NewRootCmd() *cobra.Command {
 	var discoverCmd = &cobra.Command{
 		Use:   "discover",
 		Short: "Identify command families that could benefit from dedicated parsers",
+		Args:  cobra.NoArgs,
 		RunE:  runDiscover,
 	}
 	discoverCmd.Flags().String("details", "", "Show bounded redacted command samples for a command family")
-	discoverCmd.Flags().Int("limit", 10, "Maximum command samples to show with --details")
+	discoverCmd.Flags().Int("limit", 10, "Maximum samples with --details or rows per rollout table")
+	discoverCmd.Flags().Bool("rollouts", false, "Rank local Codex session output offline with o200k_base")
+	discoverCmd.Flags().Int("days", 0, "With --rollouts, include calls from the last N days (default all)")
+	discoverCmd.MarkFlagsMutuallyExclusive("rollouts", "details")
 
 	var piCmd = &cobra.Command{Use: "pi", Short: "Pi integration commands"}
 	var piTransformCmd = &cobra.Command{
@@ -589,10 +594,21 @@ func runConfig(cmd *cobra.Command, args []string) error {
 	return cfg.InteractiveConfig(names)
 }
 
-func runGain(cmd *cobra.Command, args []string) error {
-	cfg, _ := config.LoadConfig()
+func accountingConfig() (*config.Config, error) {
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		return nil, err
+	}
 	if dir := os.Getenv("PITH_STORAGE_PATH"); dir != "" && os.Getenv("PITH_STORAGE") == "" {
 		cfg.StoragePath = dir
+	}
+	return cfg, nil
+}
+
+func runGain(cmd *cobra.Command, args []string) error {
+	cfg, err := accountingConfig()
+	if err != nil {
+		return err
 	}
 	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
 	if err != nil {
@@ -606,14 +622,29 @@ func runGain(cmd *cobra.Command, args []string) error {
 	}
 
 	cmd.Printf("\n=== Pith: Overall Token Savings ===\n")
-	if totalOrig == 0 {
+	if totalOrig == 0 && totalComp == 0 {
 		cmd.Println("No telemetry data recorded yet. Run some commands through Pith to start tracking savings!")
 		cmd.Println()
 		return nil
 	}
 
 	saved := totalOrig - totalComp
-	percent := (float64(saved) / float64(totalOrig)) * 100
+	percent := "n/a"
+	if totalOrig != 0 {
+		percent = fmt.Sprintf("%.2f%%", 100*float64(saved)/float64(totalOrig))
+	}
+	native, err := tel.NativeRows()
+	if err != nil {
+		return err
+	}
+	var rewriteTokens int64
+	var losses []telemetry.NativeRow
+	for _, r := range native {
+		rewriteTokens += r.Rewrite
+		if r.Saved() < 0 {
+			losses = append(losses, r)
+		}
+	}
 	modelSavings, err := tel.GetSavingsByModel()
 	if err != nil {
 		return err
@@ -627,10 +658,10 @@ func runGain(cmd *cobra.Command, args []string) error {
 	fallbackUSD := (float64(fallbackTokens) / 1000000.0) * cfg.USDPerMillionTokens
 
 	cmd.Printf("Raw Tokens:        %d\n", totalOrig)
-	cmd.Printf("Compressed:        %d\n", totalComp)
-	cmd.Printf("Tokens Saved:      %d (%.2f%%)\n", saved, percent)
+	cmd.Printf("Delivered:         %d (includes %d native rewrite tokens)\n", totalComp, rewriteTokens)
+	cmd.Printf("Tokens Saved:      %d (%s)\n", saved, percent)
 	cmd.Printf("USD Saved:         $%.2f recorded + $%.2f fallback estimate\n", recordedUSD, fallbackUSD)
-	if fallbackTokens > 0 {
+	if fallbackTokens != 0 {
 		cmd.Printf("Fallback rate:     $%.2f/M tokens (%d saved tokens without an execution-time rate)\n", cfg.USDPerMillionTokens, fallbackTokens)
 	}
 	if len(modelSavings) > 0 {
@@ -641,7 +672,7 @@ func runGain(cmd *cobra.Command, args []string) error {
 			cost := "unknown"
 			if r.InputCostPerMillion != nil {
 				cost = fmt.Sprintf("$%.2f", *r.InputCostPerMillion)
-			} else if r.FallbackTokens > 0 {
+			} else if r.FallbackTokens != 0 {
 				cost = fmt.Sprintf("fallback $%.2f", cfg.USDPerMillionTokens)
 			} else if r.RecordedUSD > 0 {
 				cost = "mixed"
@@ -650,6 +681,9 @@ func runGain(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	if len(losses) > 0 {
+		printNativeRows(cmd, "Net-negative native wrappers", losses)
+	}
 	byHarness, _ := cmd.Flags().GetBool("by-harness")
 	if cmd.CalledAs() == "stats" {
 		byHarness = true
@@ -673,7 +707,7 @@ func runGain(cmd *cobra.Command, args []string) error {
 	byCmd, err := tel.GetStatsByCommand("")
 	if err == nil && len(byCmd) > 0 {
 		cmd.Printf("\n--- Breakdown by Command and Agent ---\n")
-		cmd.Printf("%-25s | %-12s | %-10s | %-10s | %-10s\n", "Command Pattern", "Agent", "Raw", "Pith", "USD Saved")
+		cmd.Printf("%-25s | %-12s | %-10s | %-10s | %-10s\n", "Command Pattern", "Agent", "Raw", "Delivered", "Saved")
 		cmd.Println(strings.Repeat("-", 76))
 		limit := len(byCmd)
 		if limit > 20 {
@@ -681,7 +715,7 @@ func runGain(cmd *cobra.Command, args []string) error {
 		}
 		for i := 0; i < limit; i++ {
 			r := byCmd[i]
-			cmd.Printf("%-25s | %-12s | %-10d | %-10d | %-10s\n", r.Command, r.Source, r.Original, r.Compressed, "see models")
+			cmd.Printf("%-25s | %-12s | %-10d | %-10d | %-10d\n", r.Command, r.Source, r.Original, r.Compressed, r.Original-r.Compressed)
 		}
 		if len(byCmd) > 20 {
 			cmd.Printf("... and %d more. Run 'pith dashboard' for full interactive breakdown.\n", len(byCmd)-20)
@@ -711,8 +745,48 @@ func runGain(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+func printNativeRows(cmd *cobra.Command, title string, rows []telemetry.NativeRow) {
+	cmd.Printf("\n--- %s (delivered includes rewrite tokens) ---\n", title)
+	cmd.Printf("%-16s %-9s %-16s %10s %12s %16s %12s\n", "family", "parser", "decision_reason", "executions", "input_tokens", "delivered_tokens", "net_saved")
+	for _, r := range rows {
+		cmd.Printf("%-16s %-9s %-16s %10d %12d %16d %12d\n", r.Family, r.Parser, r.Reason, r.Executions, r.Input, r.Delivered(), r.Saved())
+	}
+}
+
 func runDiscover(cmd *cobra.Command, args []string) error {
-	cfg, _ := config.LoadConfig()
+	cfg, err := accountingConfig()
+	if err != nil {
+		return errors.New("cannot read Pith configuration")
+	}
+	rollouts, _ := cmd.Flags().GetBool("rollouts")
+	limit, _ := cmd.Flags().GetInt("limit")
+	var since time.Time
+	if cmd.Flags().Changed("days") {
+		days, _ := cmd.Flags().GetInt("days")
+		if !rollouts || days < 1 {
+			return errors.New("--days requires --rollouts and a positive day count")
+		}
+		// Larger values include the entire range of RFC 3339 timestamps.
+		since = time.Now().UTC().AddDate(0, 0, -min(days, 366*10000))
+	}
+	if rollouts {
+		if limit < 1 {
+			return errors.New("--limit must be positive")
+		}
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return errors.New("cannot locate Codex sessions")
+		}
+		native, err := telemetry.ReadNativeRows(cfg.StoragePath)
+		if err != nil {
+			return errors.New("cannot read native counters")
+		}
+		report, err := discover.Scan(filepath.Join(home, ".codex", "sessions"), binaryPath(), since, native)
+		if err != nil {
+			return err
+		}
+		return report.Print(cmd.OutOrStdout(), limit)
+	}
 	tel, err := telemetry.NewTelemetry(cfg.StoragePath)
 	if err != nil {
 		return err
@@ -721,7 +795,6 @@ func runDiscover(cmd *cobra.Command, args []string) error {
 
 	detailsFamily, _ := cmd.Flags().GetString("details")
 	if detailsFamily != "" {
-		limit, _ := cmd.Flags().GetInt("limit")
 		details, err := tel.GetDiscoveryDetails(detailsFamily, "", limit)
 		if err != nil {
 			return err
@@ -747,7 +820,14 @@ func runDiscover(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(families) == 0 && observations.CaptureRecords == 0 && len(observations.ProposalCounts) == 0 {
+	native, err := tel.NativeRows()
+	if err != nil {
+		return err
+	}
+	if len(native) > 0 {
+		printNativeRows(cmd, "Native parser totals", native)
+	}
+	if len(native) == 0 && len(families) == 0 && observations.CaptureRecords == 0 && len(observations.ProposalCounts) == 0 {
 		cmd.Println("No unparsed command families discovered yet. Run some commands through Pith to gather data!")
 		return nil
 	}

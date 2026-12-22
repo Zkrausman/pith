@@ -9,6 +9,7 @@ require (
 	charm.land/bubbletea/v2 v2.4.1
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/spf13/cobra v1.10.2
+	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/tiktoken-go/tokenizer v0.10.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0

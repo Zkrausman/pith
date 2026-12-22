@@ -210,7 +210,9 @@ func Exec(argv []string, executable string) int {
 		metrics = d.Metrics
 	}
 	metrics.DurationMS = elapsed
-	metrics.RewriteBytes = len(rewrite.Prefix(executable))
+	prefix := rewrite.Prefix(executable)
+	metrics.RewriteBytes = len(prefix)
+	metrics.RewriteTokens = EstimateBPE(prefix)
 	_ = telemetry.RecordNative(argv, metrics)
 	return code
 }

@@ -9,6 +9,19 @@ import (
 
 var recoveryLog = regexp.MustCompile(`^[0-9]{13}-[0-9a-f]{8}\.log$`)
 
+// KnownFamily validates labels from aggregate counters. Includes retired
+// families whose past costs must remain visible. It never grants execution.
+func KnownFamily(name string) bool {
+	switch name {
+	case "git status", "git diff", "git log", "git show", "git branch",
+		"gh pr checks", "gh pr list", "gh pr view", "gh run view",
+		"go test", "go vet", "go build", "npm test", "playwright", "vitest",
+		"golangci-lint", "gotestsum", "pytest", "rg", "grep", "cat", "find", "tree", "du":
+		return true
+	}
+	return false
+}
+
 // ReadingRecovery recognizes a recovery capture even in a custom directory.
 // A standalone cat should never produce a second outline of the same bytes.
 func ReadingRecovery(args []string) bool {
@@ -45,7 +58,7 @@ func Family(a []string) string {
 			return ""
 		}
 		switch args[0] {
-		case "test", "vet", "build":
+		case "test", "vet":
 			return "go " + args[0]
 		}
 	case "npm":
@@ -201,11 +214,11 @@ func gitFamily(args []string) string {
 			if strings.HasPrefix(v, "--") {
 				name, _, _ := strings.Cut(v, "=")
 				switch name {
-				case "--short", "--branch", "--show-stash", "--long", "--verbose", "--untracked-files", "--ignored", "--ignore-submodules", "--renames", "--no-renames", "--find-renames", "--ahead-behind", "--no-ahead-behind":
+				case "--branch", "--show-stash", "--long", "--verbose", "--untracked-files", "--ignored", "--ignore-submodules", "--renames", "--no-renames", "--find-renames", "--ahead-behind", "--no-ahead-behind":
 				default:
 					return ""
 				}
-			} else if v != "-uall" && v != "-uno" && v != "-unormal" && strings.Trim(v[1:], "sbvu") != "" {
+			} else if v != "-uall" && v != "-uno" && v != "-unormal" && strings.Trim(v[1:], "bvu") != "" {
 				return ""
 			}
 		}

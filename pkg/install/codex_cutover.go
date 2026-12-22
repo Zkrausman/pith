@@ -12,7 +12,7 @@ import (
 
 // UpgradeCodex is only invoked by the reviewable cutover tool. Unlike a fresh
 // install it must recognize exactly one existing managed Bash handler and the
-// exact v3 rule shape. Unexpected configuration is left for manual review.
+// exact v3 or v4 rule shape. Unexpected configuration is left for manual review.
 func UpgradeCodex(home, source, digest, legacyDigest string) (backups []string, resultErr error) {
 	if !filepath.IsAbs(home) || !filepath.IsAbs(source) {
 		return nil, errors.New("absolute cutover paths required")
@@ -31,7 +31,7 @@ func UpgradeCodex(home, source, digest, legacyDigest string) (backups []string, 
 	}
 	defer func() { resultErr = errors.Join(resultErr, lock.release()) }()
 	previous, err := captureFile(bin)
-	if err != nil || !previous.exists {
+	if err != nil || !previous.exists || previous.info.Mode().Perm()&0111 == 0 {
 		return nil, errors.New("missing or unsafe installed binary")
 	}
 	policy, err := captureFile(rules)
@@ -58,7 +58,7 @@ func UpgradeCodex(home, source, digest, legacyDigest string) (backups []string, 
 	var current string
 	for _, g := range config.Hooks.PreToolUse {
 		for _, h := range g.Hooks {
-			if !strings.Contains(h.Command, quotePOSIX(adapter)) && !strings.Contains(h.Command, quotePOSIX(bin)) && !strings.Contains(h.Command, bin) && !strings.Contains(h.Command, adapter) {
+			if h.StatusMessage != codexHookStatusMessage && !strings.Contains(h.Command, quotePOSIX(adapter)) && !strings.Contains(h.Command, quotePOSIX(bin)) && !strings.Contains(h.Command, bin) && !strings.Contains(h.Command, adapter) {
 				continue
 			}
 			if h.StatusMessage != codexHookStatusMessage || h.Type != "command" || g.Matcher != "^Bash$" || !isManagedCodexCommand(h.Command, adapter, bin) {
@@ -72,10 +72,28 @@ func UpgradeCodex(home, source, digest, legacyDigest string) (backups []string, 
 		return nil, fmt.Errorf("expected one managed Bash hook, found %d", managed)
 	}
 	targetRule := fmt.Sprintf(`prefix_rule(pattern=[%q, "exec"], decision="allow")`, bin)
-	if current == command && bytes.Equal(previous.data, artifact.data) && bytes.Count(policy.data, []byte(targetRule)) == 1 && !bytes.Contains(policy.data, []byte(adapter)) {
-		return nil, nil
+	legacy := fmt.Sprintf("%x", sha256.Sum256(previous.data)) == legacyDigest
+	if current == command {
+		if legacy || !validNativeRules(policy.data, bin, adapter, targetRule) {
+			return nil, errors.New("unexpected installed version or partial v4 configuration")
+		}
+		if bytes.Equal(previous.data, artifact.data) {
+			return nil, nil
+		}
+		// Codex pins the handler's trusted_hash. Keep both configuration files
+		// outside the write set, even for a semantically identical JSON update.
+		return applyFileTransactionWithHook([]desiredFile{
+			{path: bin, data: artifact.data, mode: 0755, snapshot: &previous},
+		}, func(string) error {
+			for path, snapshot := range map[string]fileSnapshot{settings: oldJSON, rules: policy} {
+				if ok, err := sameFileSnapshot(path, snapshot); err != nil || !ok {
+					return errors.New("Codex configuration changed during binary update")
+				}
+			}
+			return nil
+		})
 	}
-	if current == command || fmt.Sprintf("%x", sha256.Sum256(previous.data)) != legacyDigest {
+	if !legacy {
 		return nil, errors.New("unexpected installed version or partial cutover")
 	}
 	suffix := " -I -S " + quotePOSIX(adapter) + " --pith-binary " + quotePOSIX(bin)
@@ -96,6 +114,24 @@ func UpgradeCodex(home, source, digest, legacyDigest string) (backups []string, 
 		{path: settings, data: nextJSON, mode: oldJSON.info.Mode().Perm(), snapshot: &oldJSON},
 		{path: rules, data: nextRules, mode: policy.info.Mode().Perm(), snapshot: &policy},
 	})
+}
+
+func validNativeRules(data []byte, bin, adapter, target string) bool {
+	found := false
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if strings.Contains(line, adapter) {
+			return false
+		}
+		if strings.TrimSpace(line) == target {
+			if found {
+				return false
+			}
+			found = true
+		} else if strings.Contains(line, bin) {
+			return false
+		}
+	}
+	return found
 }
 
 func replaceLegacyRules(data []byte, interpreter, adapter, bin, target string) ([]byte, error) {

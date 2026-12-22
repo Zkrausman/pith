@@ -5,7 +5,8 @@ import "testing"
 func TestInsertions(t *testing.T) {
 	for in, want := range map[string]string{
 		"git status": "pith exec -- git status",
-		"cd repo && GOTOOLCHAIN=go1.26.1 go test -race ./... && git status -sb": "cd repo && GOTOOLCHAIN=go1.26.1 pith exec -- go test -race ./... && pith exec -- git status -sb",
+		"cd repo && GOTOOLCHAIN=go1.26.1 go test -race ./... && git status -sb": "cd repo && GOTOOLCHAIN=go1.26.1 pith exec -- go test -race ./... && git status -sb",
+		"go build ./...; git -C repo status --short || git status":              "go build ./...; git -C repo status --short || pith exec -- git status",
 		"git status;\tgit diff ||  go vet ./... 2>&1":                           "pith exec -- git status;\tpith exec -- git diff ||  pith exec -- go vet ./... 2>&1",
 		"rg -n 'error|WireDecimal' -g '*.go' pkg/ && cat 'a b' # x":             "pith exec -- rg -n 'error|WireDecimal' -g '*.go' pkg/ && pith exec -- cat 'a b' # x",
 		"git diff | grep -n 'TODO'":                                             "git diff | pith exec -- grep -n 'TODO'",
@@ -26,6 +27,7 @@ func TestInsertions(t *testing.T) {
 
 func TestRefuse(t *testing.T) {
 	for _, cmd := range []string{
+		"go build", "go build ./...", "go build -v ./...", "git status -s", "git status -sb", "git -C repo status -bs", "git status --short", "git status --branch --short",
 		"rm -rf /", "chmod 777 x", "mv a b", "cp a b", "dd if=a of=b", "chown user file", "kill 123", "pkill x", "sudo git status",
 		"git push --force origin main", "git reset --hard HEAD~1", "git clean -fdx", "git checkout src", "git stash", "git switch dev", "git worktree list --porcelain", "git rev-parse HEAD", "git branch name", "git branch -D old", "git branch -m a b", "git branch --list --delete a",
 		"git status --porcelain=v2", "git status --porc", "git status -sbz", "git diff --output=patch", "git log --format=%H", "git diff --name-only", "git show --raw", "git status --porce'la'in",
@@ -47,7 +49,7 @@ func TestRefuse(t *testing.T) {
 }
 
 func TestFamilies(t *testing.T) {
-	for _, cmd := range []string{"go build ./...", "go test -race ./...", "go vet ./...", "gotestsum -- ./...", "golangci-lint run ./...", "npm test", "npm run test:unit", "npx vitest run", "npx playwright test", "playwright test --project=chromium", "vitest run", "pytest -q", "rg -n -i -C 2 -g '*.go' -t go 'x|y' .", "grep -in foo ./foo", "cat go.sum", "find . -type f", "tree .", "du -h .", "git status", "git branch -avv", "git diff --stat", "git show HEAD", "git log -10", "gh pr checks", "gh pr list", "gh pr view 4", "gh run view 2", "gh pr view 42 --json title --jq .title", "rg -C10 -g'*.go' error pkg/", "pytest -c pytest.ini"} {
+	for _, cmd := range []string{"go test -race ./...", "go vet ./...", "gotestsum -- ./...", "golangci-lint run ./...", "npm test", "npm run test:unit", "npx vitest run", "npx playwright test", "playwright test --project=chromium", "vitest run", "pytest -q", "rg -n -i -C 2 -g '*.go' -t go 'x|y' .", "grep -in foo ./foo", "cat go.sum", "find . -type f", "tree .", "du -h .", "git status", "git branch -avv", "git diff --stat", "git show HEAD", "git log -10", "gh pr checks", "gh pr list", "gh pr view 4", "gh run view 2", "gh pr view 42 --json title --jq .title", "rg -C10 -g'*.go' error pkg/", "pytest -c pytest.ini"} {
 		p := Bash(cmd, "a b'c")
 		if p.Command != "'a b'\"'\"'c' exec -- "+cmd || !p.SingleOutput {
 			t.Errorf("missed %s => %+v", cmd, p)

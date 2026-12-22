@@ -8,7 +8,7 @@ python3 -B eval/report.py --check
 
 ## Prepare a local run
 
-Use Linux, Bash, Git, ripgrep, grep, Go 1.27.5, a race-capable C toolchain, Python 3.11 or later, Node.js 24 and npm. The measured executable is pure Go. The race detector separately requires CGo. Keep the original v3.5.1 installation in place for the comparison. Track 1 uses `~/.pith/bin/pith` and `~/.pith/hooks/codex/pre_tool_use_pith.py` read-only. Track 2 needs Codex CLI with a ChatGPT login. Confirm that `codex login status` reports ChatGPT.
+Use Linux, Bash, Git, ripgrep, grep, Go 1.27.5, a race-capable C toolchain, Python 3.11 or later, Node.js 24 and npm. The measured executable is pure Go. The race detector separately requires CGo. Track 1 requires the v3.5.1 executable and `~/.pith/hooks/codex/pre_tool_use_pith.py` read-only. The executable defaults to `~/.pith/bin/pith`. After a v4 cutover, set `PITH_EVAL_LEGACY` to the absolute path of a verified executable copy of the v3.5.1 backup. Leave the live installation in place. Track 2 needs Codex CLI with a ChatGPT login. Confirm that `codex login status` reports ChatGPT.
 
 From the repository root, build exactly the binary the replay and race scripts will verify. Set up a private results directory outside the checkout and initialize the offline vocabulary cache before timing.
 
@@ -51,7 +51,7 @@ python3 -B eval/report.py --check
 - **Replay.** The local reader accepts single literal commands paired with completed structured results in current or archived sessions. It parses JavaScript with Acorn without evaluating it. The selector receives captures through pipes and applies the same Go selection logic without tee or telemetry writes. The baseline uses its transform-only path. Never pipe a private rollout to a model or commit a raw replay. Only fixed family names, counts and tool fingerprints can enter the public replay section.
 - **Report.** `report.py` checks the metrics and matching digests before regenerating both public files. The aggregate gate includes eligible commands with unchanged output. Historical mixed captures lack per-segment output boundaries. They are charged wrapper overhead, retain their full output, and appear in separate mixed and whole-corpus totals. The validation suite never runs the cutover script. To exercise the negative cases and synthetic rollout reader, run `(cd eval && python3 -B -m unittest -v test_validation)`.
 
-The generated runner transcripts and temporary repositories are synthetic. Test runners and GitHub CLI are deterministic fixture executables. Git history, filesystem reads, regex matching, shell evaluation, hooks, native process handling, tokenization, Promptfoo, and paired Codex calls run for real. Rewriting paths, tee timestamps, host load and model variation can move the results between runs.
+The generated runner transcripts and temporary repositories are synthetic. Test runners and GitHub CLI are deterministic fixture executables. Git history, filesystem reads, regex matching, shell evaluation, hooks, native process handling, tokenization, Promptfoo, and paired Codex calls run for real. Track 1 charges actual paths, including the v3.5.1 backup path when selected. The two private replay arms use the same installation path for their simulated rewrites. Only the verified v3.5.1 copy runs the legacy transformation. Rewriting paths, tee timestamps, host load and model variation can move the results between runs.
 
 ## Optional RTK comparison
 

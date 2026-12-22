@@ -310,7 +310,7 @@ def cases():
         "chain-env",
         "chains",
         "cd repo && GOTOOLCHAIN=go1.26.1 go test -race ./... && git status -sb",
-        2,
+        1,
         tee=1,
         keep=("## main", "new-0.txt"),
         remove=("=== RUN",),
@@ -473,7 +473,9 @@ def cases():
         tee=1,
         keep=("On branch main", "old-8.txt -> new-8.txt", "app/ledger.go", "draft.txt"),
     )
-    yield Case("short-status", "git", "git -C repo status -sb", exact=True)
+    yield Case("short-status", "git", "git -C repo status -sb", wraps=0, exact=True)
+    yield Case("short-s", "git", "git -C repo status -s", wraps=0, exact=True)
+    yield Case("short-long", "git", "git -C repo status --short", wraps=0, exact=True)
     yield Case(
         "log",
         "git",
@@ -508,5 +510,6 @@ def cases():
         "gh-json": "gh pr view --json title",
         "go-json": "go list -json ./...",
         "go-write": "go build -o artifact",
+        "go-build": "go build ./...",
     }.items():
         yield Case(ident, "safety", command, 0, execute=False)

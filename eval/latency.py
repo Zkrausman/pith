@@ -15,7 +15,7 @@ from reporters import rtk_info
 
 BINARY = Path(os.environ.get("PITH_EVAL_BINARY", Path(__file__).resolve().parents[1] / "pith")).resolve()
 CASES = [
-    "git status -sb",
+    "git status",
     "cd repo && GOTOOLCHAIN=local go test -race ./... && git status -sb",
     "rg -n 'error|WireDecimal' pkg/ && go vet ./...",
     "git status; git diff",

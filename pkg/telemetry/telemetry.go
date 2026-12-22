@@ -408,7 +408,7 @@ func (t *Telemetry) init() error {
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN model TEXT DEFAULT 'unknown'")
 	_, _ = t.DB.Exec("ALTER TABLE executions ADD COLUMN input_cost_per_million REAL")
 	_, _ = t.DB.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_executions_unique ON executions(timestamp, command, duration_ms)")
-	if _, err := t.DB.Exec(nativeSchema); err != nil {
+	if err := ensureNative(t.DB); err != nil {
 		return err
 	}
 

@@ -95,4 +95,64 @@ func TestReviewedCutover(t *testing.T) {
 	if again, err := install(); err != nil || len(again) != 0 {
 		t.Fatal("not idempotent", again, err)
 	}
+	// Replacing the binary must leave even the inode, timestamps and exact
+	// whitespace of the trusted settings untouched.
+	v4 := candidate
+	candidate = []byte("another validated v4 binary")
+	if err := os.WriteFile(source, candidate, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{
+		policy, strings.Replace(expected, "prefix_rule(pattern=[\"", "# prefix_rule(pattern=[\"", 2),
+		expected + expected, expected + adapter, strings.Replace(expected, "allow", "prompt", 1),
+		expected + fmt.Sprintf("prefix_rule(pattern=[%q], decision=\"allow\")\n", binary),
+	} {
+		if err := os.WriteFile(rules, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if backups, err := install(); err == nil || len(backups) != 0 || !bytes.Equal(mustRead(t, binary), v4) {
+			t.Fatal("accepted drift in v4 policy", backups, err)
+		}
+	}
+	if err := os.WriteFile(rules, []byte(expected), 0600); err != nil {
+		t.Fatal(err)
+	}
+	native := string(mustRead(t, hooks))
+	for _, bad := range []string{
+		strings.Replace(native, "^Bash$", ".*", 1), strings.Replace(native, " hook codex", " hook other", 1), settings,
+	} {
+		if err := os.WriteFile(hooks, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if backups, err := install(); err == nil || len(backups) != 0 || !bytes.Equal(mustRead(t, binary), v4) {
+			t.Fatal("accepted drift in v4 hooks", backups, err)
+		}
+	}
+	trusted := strings.Replace(native, "{", "{ \n  \"trusted_hash\":\"synthetic\",", 1) + "\n"
+	if err := os.WriteFile(hooks, []byte(trusted), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{rules, hooks} {
+		before, err := captureFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			ok, err := sameFileSnapshot(path, before)
+			after, statErr := os.Stat(path)
+			if err != nil || !ok || statErr != nil || !after.ModTime().Equal(before.info.ModTime()) {
+				t.Error("v4 update touched configuration", err, statErr)
+			}
+		}()
+	}
+	if backups, err := UpgradeCodex(home, source, hash(v4), hash(legacy)); err == nil || len(backups) != 0 {
+		t.Fatal("accepted stale receipt")
+	}
+	backups, err = install()
+	if err != nil || len(backups) != 1 || !bytes.Equal(mustRead(t, backups[0]), v4) || !bytes.Equal(mustRead(t, binary), candidate) {
+		t.Fatal("binary-only upgrade", backups, err)
+	}
+	if again, err := install(); err != nil || len(again) != 0 {
+		t.Fatal("v4 refresh not idempotent", again, err)
+	}
 }
