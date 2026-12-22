@@ -46,6 +46,13 @@ func Bash(command, executable string) Plan {
 	if err != nil {
 		return unchanged
 	}
+	// A function can shadow an external program even when its declaration is
+	// nested in a conditional or group. Only Bash can resolve those calls.
+	for node := range syntax.Preorder(file) {
+		if _, ok := node.(*syntax.FuncDecl); ok {
+			return unchanged
+		}
+	}
 	var plan Plan
 	other := false
 	var visit func(*syntax.Stmt, bool)

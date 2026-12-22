@@ -27,6 +27,7 @@ See the [cumulative upgrade notes since v3.0.7](docs/release-notes/v4.1.0.md) fo
 - Run the macOS arm64 package build and smoke checks on `macos-15`.
 
 ### Fixed
+- Leave Bash scripts with function declarations unchanged so an external executable cannot take the place of a shell function.
 - Include the estimated native prefix cost in delivered tokens and display negative savings even for empty output. Existing v4 totals gain a `rewrite_tokens` counter with a zero default for unmeasured historical prefixes.
 - Include native counters in `gain` and both discovery modes when a legacy configuration redirects command history. Count each physical database once.
 

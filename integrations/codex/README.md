@@ -33,6 +33,8 @@ The automatic Bash hook runs `pith hook codex` once. It consumes one PreToolUse 
 
 `pith rewrite -- '<command>'` prints the same Bash source that the hook proposes. The `mvdan.cc/sh/v3/syntax` parser locates top-level calls across `&&`, `||` and `;`. Only the wrapper prefix is inserted. Literal environment assignments and `cd` keep their positions. Complex shell expressions, background jobs and unrecognized arguments that require shell expansion are skipped.
 
+If the syntax tree contains a function declaration, the whole script stays with Bash. For example, `git() { echo custom; }; git status` must invoke the function. The hook cannot see functions inherited from another shell or loaded dynamically. Use `PITH_RAW=1` when relying on those definitions.
+
 - Eligible programs include Go test and vet, supported linters, npm test scripts, Vitest, Playwright, pytest, native searches, file reads, directory listings and selected Git and GitHub views. See the [central policy](../../pkg/rewrite/allow.go).
 - `go build` and short Git status (`-s`, `-sb`, `--short`) stay with the shell. The prefix previously cost more than these captures saved.
 - Pipeline producers, shell interpreters, mutators, porcelain and machine-output flags, and redirects to files are skipped. A final ordinary search consumer may be wrapped. A standalone `2>&1` may be wrapped.

@@ -46,7 +46,10 @@ func Diagnose(command, executable string) Diagnosis {
 			pipeline = pipeline || n.Op == syntax.Pipe || n.Op == syntax.PipeAll
 		case *syntax.TimeClause, *syntax.Subshell, *syntax.Block:
 			preamble = true
-		case *syntax.Redirect, *syntax.FuncDecl, *syntax.CmdSubst, *syntax.ProcSubst:
+		case *syntax.FuncDecl:
+			preamble = true
+			return false // the body is a definition, not a separate tool call
+		case *syntax.Redirect, *syntax.CmdSubst, *syntax.ProcSubst:
 			return false
 		case *syntax.CallExpr:
 			if len(n.Args) == 0 {

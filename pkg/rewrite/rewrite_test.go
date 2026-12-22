@@ -4,7 +4,8 @@ import "testing"
 
 func TestInsertions(t *testing.T) {
 	for in, want := range map[string]string{
-		"git status": "pith exec -- git status",
+		"git status":                      "pith exec -- git status",
+		"echo 'git() { :; }'; git status": "echo 'git() { :; }'; pith exec -- git status",
 		"cd repo && GOTOOLCHAIN=go1.26.1 go test -race ./... && git status -sb": "cd repo && GOTOOLCHAIN=go1.26.1 pith exec -- go test -race ./... && git status -sb",
 		"go build ./...; git -C repo status --short || git status":              "go build ./...; git -C repo status --short || pith exec -- git status",
 		"git status;\tgit diff ||  go vet ./... 2>&1":                           "pith exec -- git status;\tpith exec -- git diff ||  pith exec -- go vet ./... 2>&1",
@@ -21,6 +22,19 @@ func TestInsertions(t *testing.T) {
 		}
 		if got := Bash(p.Command, "pith"); len(got.Segments) != 0 {
 			t.Errorf("not idempotent: %q", got.Command)
+		}
+	}
+}
+
+func TestPreserveShellFunctions(t *testing.T) {
+	for _, cmd := range []string{
+		`git() { printf 'custom status\n'; }; git status`,
+		`function go { return 2; }; go test ./...`,
+		`if true; then cat() { echo custom; }; fi; cat sample.txt`,
+		`git diff && { function rg() { :; }; }; cat sample.txt | rg pattern`,
+	} {
+		if p := Bash(cmd, "pith"); p.Command != cmd || len(p.Segments) != 0 || p.SingleOutput {
+			t.Errorf("expected unchanged script %q, got %+v", cmd, p)
 		}
 	}
 }

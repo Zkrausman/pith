@@ -14,6 +14,7 @@ func TestOfflineDiagnosis(t *testing.T) {
 		"env FOO=1 go test":             "preamble",
 		"GOFLAGS=-json go test":         "preamble",
 		"set -euo pipefail; git status": "preamble",
+		"git() { echo x; }; git status": "preamble",
 		"sudo -n git diff":              "preamble",
 		"timeout 3 go test":             "preamble",
 		"/usr/local/bin/rg q":           "preamble",

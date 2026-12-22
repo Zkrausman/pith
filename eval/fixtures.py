@@ -511,5 +511,6 @@ def cases():
         "go-json": "go list -json ./...",
         "go-write": "go build -o artifact",
         "go-build": "go build ./...",
+        "shell-function": r"git() { printf 'custom status\n'; }; git status",
     }.items():
         yield Case(ident, "safety", command, 0, execute=False)

@@ -1,5 +1,7 @@
 # Native Codex execution and recovery
 
+An executable launched by `pith exec` cannot resolve a Bash function. Check the entire script for `syntax.FuncDecl` before inserting any prefix. A conditional declaration can affect later calls. Offline discovery classifies a definition followed by one known command as a preamble and skips the function body.
+
 Pith v4.1.0 replaces the automatic Python adapter with a stateless `pith hook codex` process. `pkg/rewrite` parses Bash, then inserts an absolute executable prefix at literal command offsets. The same command-family check runs after shell expansion in `pith exec`. Pipeline producers, machine-readable flags, file writers and unsupported syntax stay with Bash. A caller can use `PITH_RAW=1` for direct execution.
 
 Only the native execution path can promise recovery. The child writes to a single combined capture. Publishing a shortened result requires a private copy of the exact bytes, a footer, at least 15% and 80 bytes saved, and lower estimated token use. `pkg/tee` locks the local directory and evicts managed files past 64 files or 32 MB. The separate SQLite table contains aggregate counters. The older Pi transform has no such recovery channel and keeps its existing preservation decisions.

@@ -1,40 +1,40 @@
 # Pith v4 benchmark results
 
-Pith v4.1.0 saved **1,317,701 tokens (98.40%)** on 38 eligible synthetic cases. The local replay saved **63.31%** where command output could be attributed and **12.78%** across all 1,405 completed pairs. The synthetic mix overweights large generated files.
+Pith v4.1.0 saved **1,317,812 tokens (98.41%)** on 38 eligible synthetic cases. The local replay saved **63.31%** where command output could be attributed and **12.78%** across all 1,405 completed pairs. The synthetic mix overweights large generated files.
 
 ## Acceptance gates
 
 | Gate | Required | Measured | Result |
 | --- | --- | --- | --- |
 | Go race suite | All packages | `go test -race ./...` passed all 15 packages with tests out of 18 packages, uncached | Pass |
-| Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | 57 cases × 3 arms, 171/171 passed in 6.430 s, 37/37 recovery files verified | Pass |
-| Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | 98.40% vs 0.45% | Pass |
+| Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | 58 cases × 3 arms, 174/174 passed in 6.804 s, 37/37 recovery files verified | Pass |
+| Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | 98.41% vs 0.45% | Pass |
 | Local replay | ≥500 completed pairs, ≥50% on eligible volume | 1,405 pairs, 78 attributable and eligible, 63.31% saved | Pass |
 | Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw 12/12, v4 12/12, $0.00 paid API | Pass |
-| Cold process | p95 <5 ms | 2.9101 ms over 500 processes without CPU pinning | Pass |
+| Cold process | p95 <5 ms | 2.8811 ms over 500 processes without CPU pinning | Pass |
 
 ## Track 1 · Raw, v3.5.1 and v4
 
 | Workload | Cases | Raw | v3.5.1 | v3.5.1 saved | v4 | v4 saved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compound commands | 8 | 279,870 | 279,870 | 0.00% | 8,790 | 96.86% |
-| Tests and lint | 14 | 75,978 | 76,997 | -1.34% | 1,778 | 97.66% |
-| Search and reads | 9 | 925,934 | 918,481 | 0.80% | 8,531 | 99.08% |
-| Git and GitHub | 7 | 57,282 | 57,728 | -0.78% | 2,264 | 96.05% |
-| **All eligible** | 38 | 1,339,064 | 1,333,076 | 0.45% | 21,363 | 98.40% |
-| Without the HTML bundle | 37 | 588,010 | 581,961 | 1.03% | 21,164 | 96.40% |
-| Without bundle, minified or lockfile reads | 34 | 327,122 | 328,949 | -0.56% | 18,274 | 94.41% |
-| Without those reads or dependency patches | 31 | 248,265 | 249,972 | -0.69% | 17,517 | 92.94% |
+| Compound commands | 8 | 279,870 | 279,870 | 0.00% | 8,760 | 96.87% |
+| Tests and lint | 14 | 75,978 | 76,941 | -1.27% | 1,736 | 97.72% |
+| Search and reads | 9 | 925,934 | 918,472 | 0.81% | 8,510 | 99.08% |
+| Git and GitHub | 7 | 57,282 | 57,715 | -0.76% | 2,246 | 96.08% |
+| **All eligible** | 38 | 1,339,064 | 1,332,998 | 0.45% | 21,252 | 98.41% |
+| Without the HTML bundle | 37 | 588,010 | 581,884 | 1.04% | 21,056 | 96.42% |
+| Without bundle, minified or lockfile reads | 34 | 327,122 | 328,874 | -0.54% | 18,175 | 94.44% |
+| Without those reads or dependency patches | 31 | 248,265 | 249,899 | -0.66% | 17,430 | 92.98% |
 
 The last three rows are sensitivity checks, each calculated from the full eligible set. All percentages use the ratio of token totals. Each arm pays for the complete command string plus its delivered output, including wrapper paths and recovery footers. The counter is `tiktoken 0.14.0` with `o200k_base` over the full text. Runtime footer and SQLite estimates are independent of this calculation.
 
 | Arm | Command tokens | Output tokens | Net tokens | Tokens saved |
 | --- | ---: | ---: | ---: | ---: |
 | Raw | 308 | 1,338,756 | 1,339,064 | 0 |
-| v3.5.1 | 2,318 | 1,330,758 | 1,333,076 | 5,988 |
-| v4 | 888 | 20,475 | 21,363 | 1,317,701 |
+| v3.5.1 | 2,240 | 1,330,758 | 1,332,998 | 6,066 |
+| v4 | 888 | 20,364 | 21,252 | 1,317,812 |
 
-Promptfoo 0.128.0 ran 9 chains, 14 test and lint cases, 9 search and file reads, 10 Git and GitHub cases, and 15 proposal-only safety checks. The hook received real PreToolUse JSON. Bash ran each executable proposal with the inputs returned by that arm. Native Git, rg, grep and cat operated on generated files and a local 30-commit repository. Deterministic executables supplied synthetic test-runner and GitHub output. All workloads and ground truths are in [eval](eval/README.md).
+Promptfoo 0.128.0 ran 9 chains, 14 test and lint cases, 9 search and file reads, 10 Git and GitHub cases, and 16 proposal-only safety checks. The hook received real PreToolUse JSON. Bash ran each executable proposal with the inputs returned by that arm. Native Git, rg, grep and cat operated on generated files and a local 30-commit repository. Deterministic executables supplied synthetic test-runner and GitHub output. All workloads and ground truths are in [eval](eval/README.md).
 
 No mutating, porcelain, machine-output or artifact-writing safety proposal received a v4 rewrite. These proposals and `go build` were checked without execution. The unwrapped pipeline counted 406 additions in all arms. Short Git status (`-s`, `-sb` and `--short`) stayed unwrapped and byte-exact. These standalone bypasses and proposal-only cases are excluded from the eligible denominator. The chain with Go tests still includes its short status output. Small eligible reads and empty matches still pay their rewrite cost. There were no exit mismatches or missing required failure traces for Pith. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction.
 
@@ -50,20 +50,20 @@ The [RTK 1.4.0 release](https://github.com/rtk-ai/rtk/releases/tag/v1.4.0) ran w
 
 | Workload | Cases | Raw | RTK | RTK saved | Pith v4 | v4 saved |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Compound commands | 8 | 279,870 | 150,672 | 46.16% | 8,790 | 96.86% |
-| Tests and lint | 14 | 75,978 | 13,283 | 82.52% | 1,778 | 97.66% |
-| Search and reads | 9 | 925,934 | 916,215 | 1.05% | 8,531 | 99.08% |
-| Git and GitHub | 7 | 57,282 | 8,323 | 85.47% | 2,264 | 96.05% |
-| **All eligible** | 38 | 1,339,064 | 1,088,493 | 18.71% | 21,363 | 98.40% |
-| Without the HTML bundle | 37 | 588,010 | 337,437 | 42.61% | 21,164 | 96.40% |
-| Without bundle, minified or lockfile reads | 34 | 327,122 | 76,541 | 76.60% | 18,274 | 94.41% |
-| Without those reads or dependency patches | 31 | 248,265 | 66,280 | 73.30% | 17,517 | 92.94% |
+| Compound commands | 8 | 279,870 | 150,672 | 46.16% | 8,760 | 96.87% |
+| Tests and lint | 14 | 75,978 | 13,283 | 82.52% | 1,736 | 97.72% |
+| Search and reads | 9 | 925,934 | 916,215 | 1.05% | 8,510 | 99.08% |
+| Git and GitHub | 7 | 57,282 | 8,323 | 85.47% | 2,246 | 96.08% |
+| **All eligible** | 38 | 1,339,064 | 1,088,493 | 18.71% | 21,252 | 98.41% |
+| Without the HTML bundle | 37 | 588,010 | 337,437 | 42.61% | 21,056 | 96.42% |
+| Without bundle, minified or lockfile reads | 34 | 327,122 | 76,541 | 76.60% | 18,175 | 94.44% |
+| Without those reads or dependency patches | 31 | 248,265 | 66,280 | 73.30% | 17,430 | 92.98% |
 
-RTK used fewer tokens on **22 of 38** individual cases. Pith used fewer on **16**. The median per-case saving was 86.46% for RTK and 90.25% for Pith. Large file reads dominate the volume-weighted totals. The sensitivity rows show the impact of excluding those inputs.
+RTK used fewer tokens on **22 of 38** individual cases. Pith used fewer on **16**. The median per-case saving was 86.46% for RTK and 90.59% for Pith. Large file reads dominate the volume-weighted totals. The sensitivity rows show the impact of excluding those inputs.
 
-RTK matched 41/42 exit codes. Differences from the raw control occurred in `lint` (1 → 0). The comparison retains every eligible case, including exit differences and unchanged outputs. The extra Promptfoo run passed 113/114 protocol, execution and accounting checks. Pith's recovery and output-format assertions apply only to Pith.
+RTK matched 41/42 exit codes. Differences from the raw control occurred in `lint` (1 → 0). The comparison retains every eligible case, including exit differences and unchanged outputs. The extra Promptfoo run passed 115/116 protocol, execution and accounting checks. Pith's recovery and output-format assertions apply only to Pith.
 
-Pith left every proposal-only command untouched. RTK proposed changes on 8/15 of them (`branch`, `find-delete`, `go-build`, `go-write`, `nul`, `porcelain`, `push`, `worktrees`). These are [fixture IDs](eval/fixtures.py). The benchmark never ran these commands and makes no inference about subsequent Codex approvals.
+Pith left every proposal-only command untouched. RTK proposed changes on 9/16 of them (`branch`, `find-delete`, `go-build`, `go-write`, `nul`, `porcelain`, `push`, `shell-function`, `worktrees`). These are [fixture IDs](eval/fixtures.py). The benchmark never ran these commands and makes no inference about subsequent Codex approvals.
 
 On the same 12 questions, RTK scored **9/12**. The grader found field mismatches in `browser-fail` (browser), `catalog` (callers), `lint` (file_line). All three arms answered from the delivered text alone. No arm could make follow-up calls to recover omitted material.
 
@@ -97,11 +97,11 @@ All times below are in milliseconds. Each sample includes process creation, stdi
 
 | Run | CPUs available | Starts | Median | p95 | p99 | Maximum |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pith gate measurement | 8 | 500 | 2.5619 | 2.9101 | 3.4711 | 4.0548 |
-| RTK paired measurement | 8 | 500 | 11.8883 | 13.4641 | 14.8419 | 18.8724 |
+| Pith gate measurement | 8 | 500 | 2.5784 | 2.8811 | 3.2168 | 5.0477 |
+| RTK paired measurement | 8 | 500 | 11.8721 | 13.6084 | 15.3379 | 17.0006 |
 
 The gate run measured the executable without CPU pinning. Pith and RTK alternated first position on each matched pair of starts.
 
-The measured executable was built with go1.27.5 on linux/amd64 and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `1509ebdc5087b351a7482c2d214faa12c13896f9638800d14e851de10e52567c`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
+The measured executable was built with go1.27.5 on linux/amd64 and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `21c26be67e3bed3d11acf594e35fa02cb75a9380b63ac823ad86a0d9e688adad`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
 
 Validation does not activate the hook. The [manual cutover script](scripts/cutover_codex_hook.sh) verifies the recorded candidate and backs up the three managed files. Review [recovery-file privacy](PRIVACY.md) before installation.
