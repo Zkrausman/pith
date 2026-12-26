@@ -88,6 +88,36 @@ func TestNativePrefixMigration(t *testing.T) {
 	}
 }
 
+func TestRetiredListingCounters(t *testing.T) {
+	dir := t.TempDir()
+	tel, err := NewTelemetry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tel.Close()
+	families := []string{"gh pr view", "gh run view", "gh pr list", "du", "git branch"}
+	for _, family := range families {
+		_, err := tel.DB.Exec(`INSERT INTO native_totals
+			(family,parser,decision_reason,executions,input_bytes,output_bytes,input_tokens,output_tokens,rewrite_bytes,duration_ms,rewrite_tokens)
+			VALUES (?, 'listing', 'unchanged', 1, 24, 24, 6, 6, 16, 1, 4)`, family)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := ReadNativeRows(dir)
+	if err != nil || len(rows) != len(families) {
+		t.Fatal(rows, err)
+	}
+	for _, row := range rows {
+		if row.Saved() != -4 {
+			t.Errorf("lost historical wrapper cost for %s", row.Family)
+		}
+	}
+	if input, delivered, err := tel.GetStats(""); err != nil || input != 30 || delivered != 50 {
+		t.Fatal(input, delivered, err)
+	}
+}
+
 func TestNativeAggregatesAreClosedAndPrivate(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "store")
 	t.Setenv("PITH_STORAGE_PATH", dir)

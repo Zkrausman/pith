@@ -53,9 +53,23 @@ python3 -B eval/report.py --check
 
 The generated runner transcripts and temporary repositories are synthetic. Test runners and GitHub CLI are deterministic fixture executables. Git history, filesystem reads, regex matching, shell evaluation, hooks, native process handling, tokenization, Promptfoo, and paired Codex calls run for real. Track 1 charges actual paths, including the v3.5.1 backup path when selected. The two private replay arms use the same installation path for their simulated rewrites. Only the verified v3.5.1 copy runs the legacy transformation. Rewriting paths, tee timestamps, host load and model variation can move the results between runs.
 
+### Replaying an archive after installing v4
+
+The v4.2.0 report shows two overlapping workloads. The ordinary run through evaluation start includes outputs already shortened by the installed hook. The first-pass control uses **all** completed pairs before the initial v4 installation, using the creation time of the original v3.5.1 backup. Verify that timestamp against the first cutover. A later copy or binary refresh can have a different timestamp. Both runs include unchanged results and use the same 500-pair and 50% thresholds.
+
+Keep the ordinary `replay.json` above, including when its standalone report fails the replay gate. To reproduce the separate control, set `first_v4_cutover` to the original UTC installation time and use the same binary and results directory.
+
+```bash
+python3 -B scripts/bench_local_rollouts.py --before "$first_v4_cutover" > "$run_dir/preinstall.json"
+npm --prefix eval run eval:report -- --replay "$run_dir/preinstall.json" --current-replay "$run_dir/replay.json"
+python3 -B eval/report.py --check
+```
+
+`--replay` supplies the gate measurement. `--current-replay` adds the full-archive comparison and its verdict. The report checks both sets of counters and fingerprints. A passing first-pass result does not establish 50% savings on the current archive.
+
 ## Optional RTK comparison
 
-Put the checksum-verified [RTK 1.4.0 executable](https://github.com/rtk-ai/rtk/releases/tag/v1.4.0) on `PATH`. No hook installation or `rtk init` is needed. To reproduce the published comparison, start with a fresh private receipt and run the following sequence after the setup above.
+Put the checksum-verified [RTK 1.4.0 executable](https://github.com/rtk-ai/rtk/releases/tag/v1.4.0) on `PATH`. No hook installation or `rtk init` is needed. To run the comparison, start with a fresh private receipt and run the following sequence after the setup above.
 
 ```bash
 cutoff="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

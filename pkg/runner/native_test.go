@@ -57,6 +57,21 @@ func TestNativeThresholdAndTeeFailure(t *testing.T) {
 	}
 }
 
+func TestGitShowParserAccounting(t *testing.T) {
+	argv := []string{"git", "-C", "repo", "show", "HEAD:go.sum"}
+	body := strings.Repeat("example.test/dependency v1.2.3\n", 500)
+	for _, tc := range []struct{ header, parser string }{
+		{"", "outline"},
+		{"diff --git a/go.sum b/go.sum\n", "diff"},
+		{"commit summary\n\ndiff --git a/go.sum b/go.sum\n", "diff"},
+	} {
+		d := Preview(argv, []byte(tc.header+body), 0, tee.Store{}, time.Now())
+		if d.Metrics.Parser != tc.parser {
+			t.Errorf("parser for %q: %s, want %s", tc.header, d.Metrics.Parser, tc.parser)
+		}
+	}
+}
+
 func TestBPEAndRaw(t *testing.T) {
 	if EstimateBPE("hello world") != 2 || EstimateBPE("") != 0 {
 		t.Fatal("unexpected token count")

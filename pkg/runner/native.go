@@ -71,7 +71,7 @@ func Preview(argv []string, raw []byte, exit int, store tee.Store, when time.Tim
 	text := string(raw)
 	original := EstimateBPE(text)
 	d := Delivery{Output: raw, Metrics: telemetry.NativeTotals{
-		Parser: p.Name(), Reason: "unchanged", InputBytes: int64(len(raw)), OutputBytes: int64(len(raw)), InputTokens: original, OutputTokens: original,
+		Parser: p.NameForOutput(text), Reason: "unchanged", InputBytes: int64(len(raw)), OutputBytes: int64(len(raw)), InputTokens: original, OutputTokens: original,
 	}}
 	if len(raw) > tee.MaxBytes {
 		d.Metrics.Reason = "oversize"

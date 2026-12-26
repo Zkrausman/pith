@@ -1,6 +1,9 @@
 package rewrite
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestInsertions(t *testing.T) {
 	for in, want := range map[string]string{
@@ -47,6 +50,7 @@ func TestRefuse(t *testing.T) {
 		"git status --porcelain=v2", "git status --porc", "git status -sbz", "git diff --output=patch", "git log --format=%H", "git diff --name-only", "git show --raw", "git status --porce'la'in",
 		"git diff > out.patch", "cat a >> out", "git show &> x", "go test 2> log", "git diff | grep -c '^+'", "rg x | cat -", "cat a | rg x | wc -l",
 		"git diff | head -10", "git status &", "echo $(git status)", "(git log)", "cat <(rm file)", "git $action", "$exe status", "git diff \"$flags\"", "cat x && '", "cat - <<< 'text'",
+		"sed -n '10,20p' file.go", "git -C repo show 'HEAD:file.go' | sed -n '10,20p'",
 		"python3 -m pytest", "node app.js", "bash -c 'git status'", "sh -c 'git status'", "npm install", "npm run compile", "npx playwright install", "npx vitest --update", "go list -json", "go test -json ./...", "go test -c", "go build -o out", "gh pr view --json title", "gh run view --web",
 		"find . -delete", "find . -exec rm {} +", "find . -fprint file", "tree -o output", "rg --pre cat text", "rg --json key", "grep -Z x", "golangci-lint run --fix", "go test -exec sh", "PITH_RAW=1 git diff", "cat ~/.pith/tee/1700000000000-0123abcd.log",
 		"go test --coverprofile=out", "go test -test.cpuprofile=cpu", "go vet -vettool=some-tool",
@@ -62,8 +66,27 @@ func TestRefuse(t *testing.T) {
 	}
 }
 
+func TestRetiredListings(t *testing.T) {
+	for cmd, label := range map[string]string{
+		"gh pr view 42":                          "gh pr view",
+		"gh pr view 42 --json title --jq .title": "gh pr view",
+		"gh run view 9":                          "gh run view",
+		"gh pr list":                             "gh pr list",
+		"du -sh .":                               "du",
+		"git branch -avv":                        "git branch",
+		"git -C repo branch --list":              "git branch",
+	} {
+		if family := Family(strings.Fields(cmd)); family != "" || !KnownFamily(label) {
+			t.Errorf("%s: active %q, historical label known %v", cmd, family, KnownFamily(label))
+		}
+		if p := Bash(cmd, "pith"); len(p.Segments) != 0 || p.Command != cmd {
+			t.Errorf("rewrote %s", p.Command)
+		}
+	}
+}
+
 func TestFamilies(t *testing.T) {
-	for _, cmd := range []string{"go test -race ./...", "go vet ./...", "gotestsum -- ./...", "golangci-lint run ./...", "npm test", "npm run test:unit", "npx vitest run", "npx playwright test", "playwright test --project=chromium", "vitest run", "pytest -q", "rg -n -i -C 2 -g '*.go' -t go 'x|y' .", "grep -in foo ./foo", "cat go.sum", "find . -type f", "tree .", "du -h .", "git status", "git branch -avv", "git diff --stat", "git show HEAD", "git log -10", "gh pr checks", "gh pr list", "gh pr view 4", "gh run view 2", "gh pr view 42 --json title --jq .title", "rg -C10 -g'*.go' error pkg/", "pytest -c pytest.ini"} {
+	for _, cmd := range []string{"go test -race ./...", "go vet ./...", "gotestsum -- ./...", "golangci-lint run ./...", "npm test", "npm run test:unit", "npx vitest run", "npx playwright test", "playwright test --project=chromium", "vitest run", "pytest -q", "rg -n -i -C 2 -g '*.go' -t go 'x|y' .", "grep -in foo ./foo", "cat go.sum", "find . -type f", "tree .", "git status", "git diff --stat", "git show HEAD", "git -C repo show HEAD:ledger.go", "git log -10", "gh pr checks", "gh pr checks 42 --json name --jq .name", "rg -C10 -g'*.go' error pkg/", "pytest -c pytest.ini"} {
 		p := Bash(cmd, "a b'c")
 		if p.Command != "'a b'\"'\"'c' exec -- "+cmd || !p.SingleOutput {
 			t.Errorf("missed %s => %+v", cmd, p)

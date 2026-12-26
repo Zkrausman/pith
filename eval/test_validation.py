@@ -1,5 +1,6 @@
 """Regression checks for denominator, privacy, and completeness failures."""
 
+import copy
 import json
 import os
 import subprocess
@@ -46,6 +47,33 @@ class GateTests(unittest.TestCase):
         self.d["replay"]["eligible"]["raw"] += 1
         with self.assertRaises(ValueError):
             report.validate(self.d)
+
+    def test_current_replay_checks_privacy_fingerprints_and_totals(self):
+        control = self.d["replay"]
+        current = self.d["current_replay"] = copy.deepcopy(control)
+        self.assertTrue(report.validate(self.d)["replay"])
+        for row, field, bad in [
+            ("eligible", "raw", control["eligible"]["raw"] + 1),
+            ("validation", "binary_sha256", "0" * 64),
+            ("cat", "path", "do-not-publish"),
+        ]:
+            with self.subTest(field=field):
+                current[row][field] = bad
+                with self.assertRaises(ValueError):
+                    report.validate(self.d)
+                current[row] = copy.deepcopy(control[row])
+
+    def test_comparison_cannot_rescue_failing_replay(self):
+        control = self.d["replay"]
+        self.d["current_replay"] = copy.deepcopy(control)
+        for name in ("cat", "eligible", "including_mixed", "all"):
+            control[name]["v4"] += control["eligible"]["raw"]
+        self.assertFalse(report.validate(self.d)["replay"])
+
+    def test_replay_thresholds_are_inclusive(self):
+        for pairs, cost, passed in [(500, 50, True), (499, 50, False), (500, 51, False)]:
+            replay = {"all": {"count": pairs}, "eligible": {"raw": 100, "v4": cost}}
+            self.assertEqual(report.replay_passes(replay), passed)
 
     def test_cost_and_sample_bounds(self):
         self.d["llm"]["paid_api_usd"] = 0.01

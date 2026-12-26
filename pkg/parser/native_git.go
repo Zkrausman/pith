@@ -4,7 +4,40 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
+
+	"pith/pkg/rewrite"
 )
+
+// Only a single revision:path denotes a file inspection. An empty revision
+// denotes the index, and additional arguments may name other objects or paths.
+func gitBlobPath(argv []string) string {
+	args := rewrite.GitSubcommand(argv[1:])
+	if len(args) != 2 || args[0] != "show" || strings.HasPrefix(args[1], "-") {
+		return ""
+	}
+	rev, path, _ := strings.Cut(args[1], ":")
+	if rev == "" {
+		return ""
+	}
+	return path
+}
+
+func gitBlobHint(argv []string) string {
+	words := make([]string, len(argv))
+	for i, arg := range argv {
+		word, err := syntax.Quote(arg, syntax.LangBash)
+		if err != nil {
+			return ""
+		}
+		if i == len(argv)-1 && word == arg {
+			word = "'" + arg + "'"
+		}
+		words[i] = word
+	}
+	return fmt.Sprintf("[pith: inspect with %s | sed -n 'START,ENDp']\n", strings.Join(words, " "))
+}
 
 type fileDiff struct {
 	path     string

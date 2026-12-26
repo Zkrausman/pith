@@ -81,21 +81,27 @@ module.exports = (out, context) => {
       if (c.tee && c.group !== 'chains') {
         check(data.length <= raw.length * 0.85 && raw.length - data.length >= 80, 'below savings threshold');
       }
-      if (c.id === 'outline')
+      if (c.id === 'outline' || c.id === 'show-blob')
         check(
           s.includes('620: func BalanceAfterFee') &&
             s.includes('627: func FeeLabel') &&
             s.includes('950: // Example 950') &&
             s.includes('70: // Example 70') &&
             s.includes('911: // Example 911') &&
-            s.includes("sed -n 'START,ENDp'") &&
+            s.includes(
+              c.id === 'show-blob'
+                ? "[pith: inspect with git -C repo show 'HEAD:history.go' | sed -n 'START,ENDp']"
+                : "[pith: inspect with sed -n 'START,ENDp' 'ledger.go']",
+            ) &&
             !s.includes('400: // Example'),
           'source boundaries',
         );
       if (c.id === 'lock' || c.id === 'bundle') check(data.length < raw.length * 0.05, 'bundle reduction');
       if (c.id === 'search')
         check(s.includes('290 more matches') && s.includes('matches):'), 'missing search summary');
-      if (c.id === 'diff')
+      if (c.id === 'show-lock')
+        check(s.startsWith('[pith: lockfile/bundle, 400 lines,'), 'missing blob lockfile guard');
+      if (c.id === 'diff' || c.id === 'show')
         check(s.includes('go.sum: +400/-400 lines') && !s.includes('thirdparty/module'), 'dependency churn');
       if (c.id === 'log') check(s.split(' | Alex Example | ').length === 31, 'missing commit');
       if (c.id === 'status')

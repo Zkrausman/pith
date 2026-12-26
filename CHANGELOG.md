@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.2.0] - 2026-12-26
+
+### Added
+- Outline long source files read with `git show <rev>:<path>`. The inspection hint preserves the Git directory and pipes the original blob to `sed`. Lockfiles and bundles use the bounded preview. Commits, index stages and patches retain the diff parser.
+
+### Changed
+- Stop wrapping `gh pr view`, `gh run view`, `gh pr list`, `du` and `git branch` in the native Codex integration. Historical totals remain visible in `pith gain` and `pith discover`.
+- Remove the legacy LLM wiki and its documentation allowlist entries. Keep the ignore and redaction rules for private wiki data.
+
 ## [4.1.0] - 2026-12-22
 
 See the [cumulative upgrade notes since v3.0.7](docs/release-notes/v4.1.0.md) for integration, recovery and privacy changes.

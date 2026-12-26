@@ -45,14 +45,12 @@ func Family(a []string) string {
 	case "git":
 		return gitFamily(args)
 	case "gh":
-		if len(args) < 2 || flags(args, "--template", "-t", "--web", "-w", "--watch") ||
+		if len(args) < 2 || args[0] != "pr" || args[1] != "checks" ||
+			flags(args, "--template", "-t", "--web", "-w", "--watch") ||
 			(flags(args, "--json") && !flags(args, "--jq", "-q")) {
 			return ""
 		}
-		switch args[0] + " " + args[1] {
-		case "pr checks", "pr list", "pr view", "run view":
-			return "gh " + args[0] + " " + args[1]
-		}
+		return "gh pr checks"
 	case "go":
 		if len(args) == 0 || goWriter(args[1:]) {
 			return ""
@@ -105,10 +103,6 @@ func Family(a []string) string {
 	case "tree":
 		if !shortFlags(args, "oJXH") && !flags(args, "--output", "--fromfile") {
 			return "tree"
-		}
-	case "du":
-		if !flags(args, "--null") && !shortFlags(args, "0") {
-			return "du"
 		}
 	}
 	return ""
@@ -186,7 +180,9 @@ func shortFlags(args []string, letters string) bool {
 	return false
 }
 
-func gitFamily(args []string) string {
+// GitSubcommand strips the supported global flags from the arguments after
+// "git". Keep option values such as a directory named "show" out of dispatch.
+func GitSubcommand(args []string) []string {
 	for len(args) > 0 {
 		if args[0] == "-C" && len(args) > 1 {
 			args = args[2:]
@@ -198,6 +194,11 @@ func gitFamily(args []string) string {
 		}
 		break
 	}
+	return args
+}
+
+func gitFamily(args []string) string {
+	args = GitSubcommand(args)
 	if len(args) == 0 {
 		return ""
 	}
@@ -220,20 +221,6 @@ func gitFamily(args []string) string {
 				}
 			} else if v != "-uall" && v != "-uno" && v != "-unormal" && strings.Trim(v[1:], "bvu") != "" {
 				return ""
-			}
-		}
-	case "branch":
-		// Positional names create branches unless --list was explicit.
-		list := false
-		for _, v := range opts {
-			switch v {
-			case "-l", "--list":
-				list = true
-			case "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "-av", "-avv", "-va", "-rv", "-rvv", "--show-current", "--no-color", "--merged", "--no-merged", "--contains", "--no-contains":
-			default:
-				if !list || strings.HasPrefix(v, "-") {
-					return ""
-				}
 			}
 		}
 	case "diff", "log", "show":

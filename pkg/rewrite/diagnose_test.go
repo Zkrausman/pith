@@ -8,7 +8,7 @@ func TestOfflineDiagnosis(t *testing.T) {
 		"cat < input":                   "redirection",
 		"git status --short":            "unlisted_flag",
 		"git -C demo log --oneline":     "unlisted_flag",
-		"gh pr list --json number":      "unlisted_flag",
+		"gh pr checks --json name":      "unlisted_flag",
 		"rg --json pattern .":           "unlisted_flag",
 		"go test -json":                 "unlisted_flag",
 		"env FOO=1 go test":             "preamble",
@@ -36,6 +36,8 @@ func TestOfflineDiagnosis(t *testing.T) {
 	for cmd, family := range map[string]string{
 		"git -C dir rev-parse HEAD": "git rev-parse", "git fetch origin": "git fetch",
 		"go build ./...": "go build", "cargo test -v": "cargo test", "docker logs private": "docker logs",
+		"gh pr list --json number": "gh pr list", "gh pr view 42": "gh pr view", "gh run view 9": "gh run view",
+		"git -C demo branch -avv": "git branch", "du -sh .": "du",
 		"npm run private": "npm run", "ls -lah demo": "ls", "python3 private.py": "python",
 		"/private/location/hidden-tool --value confidential": "other", "jq . /private/file": "jq",
 		"sed -n '1p' demo": "sed", "cd demo && kubectl get pods": "kubectl get",

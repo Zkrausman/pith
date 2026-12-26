@@ -20,9 +20,18 @@ type Native struct {
 var _ Parser = Native{}
 
 func (n Native) Name() string {
-	family := rewrite.Family(n.Argv)
-	switch family {
-	case "git diff", "git show":
+	return n.NameForOutput("")
+}
+
+// NameForOutput keeps telemetry and parsing in sync when a blob contains a patch.
+func (n Native) NameForOutput(raw string) string {
+	switch rewrite.Family(n.Argv) {
+	case "git show":
+		if gitBlobPath(n.Argv) != "" && !strings.HasPrefix(raw, "diff --git ") && !strings.Contains(raw, "\ndiff --git ") {
+			return "outline"
+		}
+		return "diff"
+	case "git diff":
 		return "diff"
 	case "git log":
 		return "log"
@@ -34,7 +43,7 @@ func (n Native) Name() string {
 		return "search"
 	case "gh pr checks":
 		return "checks"
-	case "git branch", "find", "tree", "du", "gh pr list", "gh pr view", "gh run view":
+	case "find", "tree":
 		return "listing"
 	case "":
 		return "raw"
@@ -51,17 +60,17 @@ func (n Native) Parse(raw string) string {
 	if raw == "" || strings.ContainsRune(raw, 0) || !utf8.ValidString(raw) || strings.Count(raw, "\n") > 500000 {
 		return raw
 	}
-	name := n.Name()
+	name := n.NameForOutput(raw)
 	if n.Exit != 0 && name != "tests" && name != "checks" {
 		return raw
 	}
 	lines := strings.Split(strings.TrimSuffix(raw, "\n"), "\n")
 	switch name {
 	case "outline":
-		if rewrite.ReadingRecovery(n.Argv[1:]) {
+		if n.Argv[0] == "cat" && rewrite.ReadingRecovery(n.Argv[1:]) {
 			return raw
 		}
-		return outline(n.Argv[1:], raw, lines)
+		return outline(n.Argv, raw, lines)
 	case "search":
 		return searchOutput(lines, raw)
 	case "diff":
@@ -75,7 +84,7 @@ func (n Native) Parse(raw string) string {
 	case "checks":
 		return checksOutput(lines, raw)
 	case "listing":
-		if len(lines) > 120 && (n.Argv[0] != "gh" || rewrite.Family(n.Argv) == "gh pr list") {
+		if len(lines) > 120 {
 			return fmt.Sprintf("%s\n[pith: %d more entries]\n%s\n", strings.Join(lines[:60], "\n"), len(lines)-70, strings.Join(lines[len(lines)-10:], "\n"))
 		}
 	}
@@ -106,7 +115,7 @@ func clip(s string, limit int) string {
 
 var symbolLine = regexp.MustCompile(`^(?:(?:async\s+)?(?:func|function|type|class|export|def|interface|struct|enum|trait|fn)\s+|#{1,6}\s+)`)
 
-func outline(args []string, raw string, lines []string) string {
+func outline(argv []string, raw string, lines []string) string {
 	short := len(lines) <= 200
 	if short {
 		for _, line := range lines {
@@ -118,6 +127,10 @@ func outline(args []string, raw string, lines []string) string {
 		if short {
 			return raw
 		}
+	}
+	args := argv[1:]
+	if argv[0] == "git" {
+		args = []string{gitBlobPath(argv)}
 	}
 	bundle := false
 	for _, arg := range args {
@@ -136,6 +149,9 @@ func outline(args []string, raw string, lines []string) string {
 			b.WriteString(clip(line, 180))
 			b.WriteByte('\n')
 		}
+		if argv[0] == "git" {
+			b.WriteString(gitBlobHint(argv))
+		}
 		return b.String()
 	}
 	if len(lines) <= 200 {
@@ -152,6 +168,10 @@ func outline(args []string, raw string, lines []string) string {
 		if i < 70 || i >= len(lines)-40 || symbolLine.MatchString(strings.TrimSpace(line)) {
 			fmt.Fprintf(&b, "%d: %s\n", i+1, line)
 		}
+	}
+	if argv[0] == "git" {
+		b.WriteString(gitBlobHint(argv))
+		return b.String()
 	}
 	path := "<file>"
 	if len(args) == 1 && !strings.HasPrefix(args[0], "-") && !strings.ContainsAny(args[0], "\r\n") {

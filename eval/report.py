@@ -7,6 +7,7 @@ import json
 import os
 import re
 import statistics
+import sys
 from pathlib import Path
 
 from fixtures import cases
@@ -91,6 +92,11 @@ def read_replay(replay, fast):
 
 def totals(rows):
     return {arm: sum(r["counts"][arm]["tokens"] for r in rows) for arm in ARMS}
+
+
+def replay_passes(replay):
+    real = replay["eligible"]
+    return replay["all"]["count"] >= 500 and real["v4"] * 2 <= real["raw"]
 
 
 def validate_rtk(d):
@@ -249,7 +255,15 @@ def validate(d):
             "invalid latency sample",
         )
     replay = read_replay(d["replay"], fast)
-    real = replay["eligible"]
+    if "current_replay" in d:
+        current = read_replay(d["current_replay"], fast)
+        require(
+            all(
+                name in current and all(current[name][k] >= row[k] for k in ("count", "raw", "output"))
+                for name, row in replay.items()
+            ),
+            "current archive must include the pre-install workload",
+        )
     return {
         "race": race["packages"] >= race["tested"] == race["passed"] >= 6,
         "fidelity": coverage
@@ -260,7 +274,7 @@ def validate(d):
         and 0 < fast["seconds"] < 15,
         "savings": summed["v4"] * 100 <= 35 * summed["raw"]
         and summed["legacy"] * 100 > 98 * summed["raw"],
-        "replay": replay["all"]["count"] >= 500 and real["v4"] * 2 <= real["raw"],
+        "replay": replay_passes(replay),
         "parity": len(TASKS) >= 12 and scores["v4"] >= scores["raw"] and llm["paid_api_usd"] == 0,
         "latency": latency["p95_ms"] < 5,
     }
@@ -338,7 +352,23 @@ Pith left every proposal-only command untouched. RTK proposed changes on {len(ch
 On the same {llm["pairs"]} questions, RTK scored **{llm["scores"]["rtk"]}/{llm["pairs"]}**. The grader found field mismatches in {", ".join(misses) or "no tasks"}. All three arms answered from the delivered text alone. No arm could make follow-up calls to recover omitted material.
 
 RTK selects alternate runner formats. The [reporter fixtures](eval/reporters.py) supply equivalent Go test events, Vitest, Playwright and lint JSON, and short pytest output when requested. Git, file and search commands use native tools. These are synthetic comparisons on Pith's target workloads. RTK received no private rollout data. Its binary SHA-256 was `{other["rtk_sha256"]}`.
+
 """
+
+
+def replay_table(replay):
+    rows = [HEADER.replace("Workload | Cases", "Family | Pairs")]
+    for k in sorted(replay.keys() & FAMILIES, key=lambda k: (-replay[k]["raw"], k)):
+        rows.append(table_row(f"`{k}`", replay[k]["count"], replay[k]))
+    for k, label in [
+        ("eligible", "**Attributable and eligible**"),
+        ("mixed", "Mixed captures"),
+        ("including_mixed", "Attributable plus mixed"),
+        ("other", "No eligible segment"),
+        ("all", "**All completed pairs**"),
+    ]:
+        rows.append(table_row(label, replay[k]["count"], replay[k]))
+    return "\n".join(rows)
 
 
 def render(d):
@@ -359,10 +389,13 @@ def render(d):
     workloads.append(("**All eligible**", list(eligible)))
     for label, omit in [
         ("Without the HTML bundle", {"bundle"}),
-        ("Without bundle, minified or lockfile reads", {"bundle", "minified", "lock", "chain-read"}),
+        (
+            "Without bundle, minified or lockfile reads",
+            {"bundle", "minified", "lock", "show-lock", "chain-read"},
+        ),
         (
             "Without those reads or dependency patches",
-            {"bundle", "minified", "lock", "chain-read", "diff", "show", "chain-status"},
+            {"bundle", "minified", "lock", "show-lock", "chain-read", "diff", "show", "chain-status"},
         ),
     ]:
         workloads.append((label, [name for name in eligible if name not in omit]))
@@ -376,17 +409,33 @@ def render(d):
         breakdown.append(
             f"| {labels[arm]} | {cmd:,} | {ft[arm] - cmd:,} | {ft[arm]:,} | {ft['raw'] - ft[arm]:,} |"
         )
-    local = [HEADER.replace("Workload | Cases", "Family | Pairs")]
-    for k in sorted(replay.keys() & FAMILIES, key=lambda k: (-replay[k]["raw"], k)):
-        local.append(table_row(f"`{k}`", replay[k]["count"], replay[k]))
-    for k, label in [
-        ("eligible", "**Attributable and eligible**"),
-        ("mixed", "Mixed captures"),
-        ("including_mixed", "Attributable plus mixed"),
-        ("other", "No eligible segment"),
-        ("all", "**All completed pairs**"),
-    ]:
-        local.append(table_row(label, replay[k]["count"], replay[k]))
+    replay_label, archive_summary, archive_table = "Local replay", "", ""
+    replay_measure = f"{all_pairs['count']:,} pairs, {real['count']:,} attributable and eligible, {saved(real)} saved"
+    replay_result = "Pass"
+    if "current_replay" in d:
+        current = d["current_replay"]
+        eligible_now = current["eligible"]
+        passed = replay_passes(current)
+        verdict = "met" if passed else "missed"
+        replay_label = "Pre-v4 replay"
+        replay_measure = (
+            f"Pre-v4 control {saved(real)} ({real['count']:,} eligible of {all_pairs['count']:,}). "
+            f"Full archive {saved(eligible_now)} ({eligible_now['count']:,} eligible of {current['all']['count']:,})"
+        )
+        replay_result = "Control passes. Full archive " + ("passes" if passed else "**fails**")
+        archive_summary = (
+            f"\n\nThe raw control ends at the first v4 installation. The full archive through evaluation "
+            f"start **{verdict} the 50% target** with **{saved(eligible_now)}** net savings on "
+            f"{eligible_now['count']:,} eligible captures out of {current['all']['count']:,} completed pairs."
+        )
+        archive_table = f"""
+### Full archive through evaluation start
+
+The archive includes the pre-v4 control and later captures. Some later outputs already contain Pith summaries, so replay measures a second pass on those bytes. Both runs use the same selector, costs and eligibility rules. The full archive {verdict} the replay target. The two workloads overlap and their totals must not be added.
+
+{replay_table(current)}
+
+"""
     timing_rows = [
         "| Run | CPUs available | Starts | Median | p95 | p99 | Maximum |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -412,7 +461,7 @@ def render(d):
     )
     return f"""# Pith v4 benchmark results
 
-Pith v4.1.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(eligible)} eligible synthetic cases. The local replay saved **{saved(real)}** where command output could be attributed and **{saved(all_pairs)}** across all {all_pairs["count"]:,} completed pairs. The synthetic mix overweights large generated files.
+Pith v4.2.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(eligible)} eligible synthetic cases. The synthetic mix overweights large generated files. The {replay_label.lower()} saved **{saved(real)}** on attributable eligible commands and **{saved(all_pairs)}** across all {all_pairs["count"]:,} completed pairs.{archive_summary}
 
 ## Acceptance gates
 
@@ -421,7 +470,7 @@ Pith v4.1.0 saved **{ft["raw"] - ft["v4"]:,} tokens ({saved(ft)})** on {len(elig
 | Go race suite | All packages | `go test -race ./...` passed all {race["passed"]} packages with tests out of {race["packages"]} packages, uncached | Pass |
 | Promptfoo fidelity and safety | ≥35 cases, 100%, under 15 s | {len(f["cases"])} cases × 3 arms, {f["assertions"]}/{3 * len(f["cases"])} passed in {f["seconds"]:.3f} s, {f["recovered"]}/{f["recovered"]} recovery files verified | Pass |
 | Net tokens, synthetic | v4 ≥65%, v3.5.1 <2% | {saved(ft)} vs {saved(ft, "legacy")} | Pass |
-| Local replay | ≥500 completed pairs, ≥50% on eligible volume | {all_pairs["count"]:,} pairs, {real["count"]} attributable and eligible, {saved(real)} saved | Pass |
+| Local replay | ≥500 completed pairs, ≥50% on eligible volume | {replay_measure} | {replay_result} |
 | Paired comprehension | ≥12 pairs, v4 ≥ raw, $0 paid API | Raw {raw}/{n}, v4 {v4}/{n}, $0.00 paid API | Pass |
 | Cold process | p95 <5 ms | {timing["p95_ms"]:.4f} ms over {timing["n"]} processes{affinity} | Pass |
 
@@ -437,7 +486,9 @@ The last three rows are sensitivity checks, each calculated from the full eligib
 
 Promptfoo {f["promptfoo"]} ran {groups["chains"]} chains, {groups["tests"]} test and lint cases, {groups["reads"]} search and file reads, {groups["git"]} Git and GitHub cases, and {groups["safety"]} proposal-only safety checks. The hook received real PreToolUse JSON. Bash ran each executable proposal with the inputs returned by that arm. Native Git, rg, grep and cat operated on generated files and a local 30-commit repository. Deterministic executables supplied synthetic test-runner and GitHub output. All workloads and ground truths are in [eval](eval/README.md).
 
-No mutating, porcelain, machine-output or artifact-writing safety proposal received a v4 rewrite. These proposals and `go build` were checked without execution. The unwrapped pipeline counted 406 additions in all arms. Short Git status (`-s`, `-sb` and `--short`) stayed unwrapped and byte-exact. These standalone bypasses and proposal-only cases are excluded from the eligible denominator. The chain with Go tests still includes its short status output. Small eligible reads and empty matches still pay their rewrite cost. There were no exit mismatches or missing required failure traces for Pith. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction.
+The `git show` source fixture retained symbols and a `git -C repo show` pipeline for reading a line range. The `go.sum` blob triggered the lockfile preview. The commit view still summarized the dependency patch. Recovery checks verified permissions, name digests and SHA-256 equality with the control, including whole-chain reconstruction. Pith preserved exit codes and required failure traces.
+
+The hook left `gh pr view`, `gh run view`, `gh pr list`, `du` and `git branch` untouched. Those five proposals, `go build` and the mutating, porcelain, machine-output and artifact-writing checks ran only through hook inspection. The unwrapped pipeline counted 406 additions in all arms. Short Git status (`-s`, `-sb` and `--short`) stayed unwrapped and byte-exact. The eligible denominator excludes standalone bypasses and proposal-only cases. The chain with Go tests still includes its short status output. Small eligible reads and empty matches still pay their rewrite cost.
 
 ## Track 2 · Paired debugging and navigation
 
@@ -445,16 +496,15 @@ Promptfoo ran {len(llm["scores"]) * n} independent calls through `{llm["provider
 
 The {n} pairs cover Go failure diagnosis and warnings, a code change among dependency edits, symbol and caller lookup, a precise source range and recovery path, Playwright, Vitest, lint, pytest, GitHub checks, status and commit history. Raw scored **{raw}/{n}** and v4 scored **{v4}/{n}**. This is a single evaluation of these tasks. It cannot establish parity on arbitrary future tasks.
 
-{render_comparison(d, workloads).lstrip()}
-## Aggregate real-workload replay
+{render_comparison(d, workloads).lstrip()}## {replay_label}
 
-{chr(10).join(local)}
+{replay_table(replay)}
 
 The local reader matched completed command/output pairs by call ID before benchmark collection, discarded duplicates, and required a single static invocation, numeric completion status and untruncated output. It never executed a recorded command. The v3.5.1 adapter and a verified copy of its transform-only binary provided the baseline. Both replay arms charged the same installation path. The candidate used its production rewrite and output selection logic in memory and charged the recovery footer without writing private bytes to a tee or database. The separate `discover --rollouts` report can also attribute multiple commands in one JavaScript block and accepts some captures with unknown status. Its coverage differs from this fixed evaluation.
 
 A capture is attributable when exactly one eligible command can own its output, allowing a silent directory change or inline environment assignment. This includes {real["count"] - real["reduced"]} unchanged results. The {mixed["count"]} mixed captures have no reliable segment boundaries, so they keep their raw output and pay the entire rewrite cost. Including those lowers savings to **{saved(replay["including_mixed"])}**. The remaining {replay["other"]["count"]} pairs had no eligible segment. No command text, arguments, host paths, or outputs from the replay appear in this repository.
 
-## Startup and reproduction
+{archive_table.lstrip()}## Startup and reproduction
 
 All times below are in milliseconds. Each sample includes process creation, stdin, AST rewriting, JSON output and exit. Five command forms rotated across fresh processes. There was no warm-up, sample exclusion or baseline subtraction. A cold process does not imply an empty operating-system page cache.
 
@@ -464,13 +514,14 @@ The gate run measured the executable{affinity}.{paired}{busy}
 
 The measured executable was built with {race["go"]} on {race["os"]}/{race["arch"]} and `CGO_ENABLED=0`. Race instrumentation uses the Go race runtime separately. The candidate SHA-256 is `{f["binary_sha256"]}`. See the [machine-readable measurements](eval/results-summary.json) and [reproduction steps](eval/README.md). Paths and timestamps in generated footers can shift token counts slightly.
 
-Validation does not activate the hook. The [manual cutover script](scripts/cutover_codex_hook.sh) verifies the recorded candidate and backs up the three managed files. Review [recovery-file privacy](PRIVACY.md) before installation.
+Validation leaves the live hook unchanged. The [manual cutover script](scripts/cutover_codex_hook.sh) verifies the recorded candidate and backs up the files it replaces. Review [recovery-file privacy](PRIVACY.md) before installation.
 """
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--replay", type=Path, help="aggregate-only replay JSON outside the checkout")
+    ap.add_argument("--current-replay", type=Path, help="full archive comparison for a pre-v4 control")
     ap.add_argument(
         "--latency", type=Path, help="gate measurement if latency ran in a separate temporary directory"
     )
@@ -486,7 +537,7 @@ def main():
     doc = json.loads(source.read_text())
     if args.check:
         require(
-            not args.replay and not args.busy and not args.pinned and not args.latency,
+            not any((args.replay, args.current_replay, args.busy, args.pinned, args.latency)),
             "check mode uses the published evidence",
         )
     else:
@@ -499,6 +550,8 @@ def main():
                     doc[key] = timings[key]
         doc = {k: doc[k] for k in ("fast", "llm", "latency", "race", "rtk", "rtk_latency") if k in doc}
         doc["replay"] = json.loads(args.replay.read_text())
+        if args.current_replay:
+            doc["current_replay"] = json.loads(args.current_replay.read_text())
         if args.pinned:
             doc["pinned_latency"] = json.loads(args.pinned.read_text())["latency"]
         if args.busy:
@@ -509,6 +562,17 @@ def main():
             "rebuild or rerun evaluation",
         )
     gates = validate(doc)
+    if "current_replay" in doc:
+        current = doc["current_replay"]
+        passed = replay_passes(current)
+        print(
+            f"Pre-v4 replay gate {saved(doc['replay']['eligible'])}. "
+            f"Full archive {saved(current['eligible'])} ({'pass' if passed else 'fail'}).",
+            file=sys.stderr,
+        )
+        if args.check:
+            require(doc.get("current_replay_passed") is passed, "stale current archive verdict")
+        doc["current_replay_passed"] = passed
     print(json.dumps(gates, sort_keys=True))
     if not all(gates.values()):
         raise SystemExit("Unmet gates. No report published.")

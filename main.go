@@ -51,7 +51,7 @@ var installCodexHooksCommand = func(cmd *cobra.Command) error {
 
 var installPithBinaryCommand = install.Install
 
-const version = "v4.1.0"
+const version = "v4.2.0"
 
 const (
 	codexWrapperRecordMaxJSONBytes = 2048

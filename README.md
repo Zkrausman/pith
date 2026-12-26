@@ -23,7 +23,7 @@ For captured output, `pith exec` summarizes test and lint noise, groups native s
 
 **Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Native SQLite aggregates use `PITH_STORAGE_PATH`, then `PITH_STORAGE`, then `~/.pith`. Reports include native counters even when legacy configuration redirects history elsewhere. See [privacy and retention](PRIVACY.md).
 
-[Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command and an [RTK comparison](BENCHMARK_RESULTS.md#rtk-comparison). The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
+[Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command. The [v4.1.0 RTK comparison](https://github.com/Zkrausman/pith/blob/v4.1.0/BENCHMARK_RESULTS.md#rtk-comparison) uses the earlier workload. The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
 
 ## Finding costly output
 

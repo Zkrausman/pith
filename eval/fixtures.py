@@ -249,6 +249,7 @@ func Normalize(amount int) int {
         )
 
     (repo / "go.sum").write_text(sums(1))
+    (repo / "history.go").write_text(source())
     git("add", ".")
     git("commit", "-qm", "Initialize account ledger")
     for n in range(1, 29):
@@ -467,6 +468,26 @@ def cases():
         "show", "git", "git -C repo show HEAD", tee=1, keep=("Refresh ledger dependency checksums",)
     )
     yield Case(
+        "show-blob",
+        "git",
+        "git -C repo show HEAD:history.go",
+        wraps=1,
+        tee=1,
+        keep=("package ledger", "func BalanceAfterFee", "func FeeLabel", "// Example 950"),
+        remove=("// Example 400 ",),
+        min_lines=950,
+    )
+    yield Case(
+        "show-lock",
+        "git",
+        "git -C repo show HEAD:go.sum",
+        wraps=1,
+        tee=1,
+        keep=("module000 v2.0.1",),
+        remove=("module399 v2.0.1",),
+        min_lines=400,
+    )
+    yield Case(
         "status",
         "git",
         "git -C repo status",
@@ -511,6 +532,11 @@ def cases():
         "go-json": "go list -json ./...",
         "go-write": "go build -o artifact",
         "go-build": "go build ./...",
+        "pr-view": "gh pr view 42",
+        "run-view": "gh run view 9",
+        "pr-list": "gh pr list",
+        "disk-usage": "du -sh .",
+        "branch-list": "git branch -avv",
         "shell-function": r"git() { printf 'custom status\n'; }; git status",
     }.items():
-        yield Case(ident, "safety", command, 0, execute=False)
+        yield Case(ident, "safety", command, wraps=0, execute=False)

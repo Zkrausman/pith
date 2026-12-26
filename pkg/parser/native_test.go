@@ -79,6 +79,51 @@ func TestNativeCatBoundaries(t *testing.T) {
 	}
 }
 
+func TestNativeGitShowBlob(t *testing.T) {
+	src := strings.Repeat("// first\n", 110) + "func Middle() {}\n" + strings.Repeat("// last\n", 110)
+	for _, tc := range []struct {
+		argv []string
+		hint string
+	}{
+		{[]string{"git", "show", "HEAD:main.go"}, "git show 'HEAD:main.go'"},
+		{[]string{"git", "--no-pager", "-C", "repo", "--no-optional-locks", "show", "v1:src/main.go"},
+			"git --no-pager -C repo --no-optional-locks show 'v1:src/main.go'"},
+		{[]string{"git", "-C", "my repo", "-C", "sub", "show", "HEAD~1:dir/it's $one:two.go"},
+			`git -C 'my repo' -C sub show "HEAD~1:dir/it's \$one:two.go"`},
+	} {
+		p := Native{Argv: tc.argv}
+		got := p.Parse(src)
+		if p.Name() != "outline" || strings.Contains(got, "110: // first") {
+			t.Fatalf("wrong source selection for %q: %s", tc.argv, p.Name())
+		}
+		requireNative(t, got, "111: func Middle()", "[pith: inspect with "+tc.hint+" | sed -n 'START,ENDp']")
+		p.Exit = 128
+		if p.Parse(src) != src {
+			t.Fatal("changed failed git show output")
+		}
+	}
+	for _, path := range []string{"go.sum", "package-lock.json", "sub/poetry.lock", "client.min.js", "app.min.css"} {
+		p := Native{Argv: []string{"git", "-C", "repo", "show", "HEAD:" + path}}
+		got := p.Parse(strings.Repeat("entry\n", 201))
+		if !strings.HasPrefix(got, "[pith: lockfile/bundle,") || strings.Count(got, "entry\n") != 25 {
+			t.Errorf("bundle guard missed %s", path)
+		}
+	}
+}
+
+func TestNativeGitShowNonBlob(t *testing.T) {
+	raw := strings.Repeat("unchanged\n", 300)
+	for _, args := range [][]string{
+		{"HEAD"}, {"HEAD:"}, {":1:main.go"}, {":main.go"}, {"HEAD:one", "HEAD:two"},
+		{"HEAD", "--", "dir:main.go"}, {"--", "HEAD:main.go"}, {"--grep=word:word"},
+	} {
+		p := Native{Argv: append([]string{"git", "show"}, args...)}
+		if p.Name() != "diff" || p.Parse(raw) != raw {
+			t.Errorf("expected diff for %q", p.Argv)
+		}
+	}
+}
+
 func TestNativeSearchBoundaries(t *testing.T) {
 	p := Native{Argv: []string{"rg", "-n", "error"}}
 	var b strings.Builder
@@ -114,7 +159,7 @@ func TestNativeDiffBudgets(t *testing.T) {
 		}
 	}
 	raw := b.String()
-	for _, argv := range [][]string{{"git", "diff"}, {"git", "show", "HEAD"}, {"git", "log", "-p"}} {
+	for _, argv := range [][]string{{"git", "diff"}, {"git", "show", "HEAD"}, {"git", "show", "HEAD:go.sum"}, {"git", "log", "-p"}} {
 		got := (Native{Argv: argv}).Parse(raw)
 		requireNative(t, got, "elided lockfile/bundle diff for package-lock.json: +75/-75 lines", "lib/a.go +75/-75", "lib/b.go +75/-75", "lib/c.go +75/-75", "-old lib/a.go 0", "+new lib/a.go 74", "remaining changed files/hunks", "lib/b.go (1 hunks)", "lib/c.go (1 hunks)")
 		if strings.Contains(got, "index 0123") || strings.Contains(got, "new package-lock") || strings.Contains(got, "+new lib/c.go") {

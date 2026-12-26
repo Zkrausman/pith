@@ -167,7 +167,8 @@ func programFamily(p string, args []string) (string, bool) {
 		verbs = "build clean doc env fix fmt generate get install list mod run test tool version vet work"
 	case "gh":
 		if len(args) > 1 && KnownFamily("gh "+args[0]+" "+args[1]) {
-			return "gh " + args[0] + " " + args[1], true
+			label := "gh " + args[0] + " " + args[1]
+			return label, Family([]string{p, args[0], args[1]}) == label
 		}
 		verbs = "api auth issue pr release repo run workflow"
 	case "npm", "pnpm", "yarn", "bun":
@@ -198,9 +199,9 @@ func programFamily(p string, args []string) (string, bool) {
 		verbs = "cloudformation cloudwatch ec2 ecr ecs iam lambda logs s3 s3api sts"
 	case "python", "python3":
 		return "python", false
-	case "rg", "grep", "cat", "find", "tree", "du", "playwright", "vitest", "golangci-lint", "gotestsum", "pytest":
+	case "rg", "grep", "cat", "find", "tree", "playwright", "vitest", "golangci-lint", "gotestsum", "pytest":
 		return p, true
-	case "ls", "pwd", "head", "tail", "wc", "sort", "uniq", "cut", "awk", "sed", "tr", "xargs", "printf", "echo",
+	case "du", "ls", "pwd", "head", "tail", "wc", "sort", "uniq", "cut", "awk", "sed", "tr", "xargs", "printf", "echo",
 		"date", "stat", "file", "which", "type", "test", "mkdir", "cp", "mv", "rm", "touch", "chmod", "ln", "readlink", "realpath",
 		"bash", "sh", "zsh", "pwsh", "powershell", "curl", "wget", "jq", "yq", "sqlite3", "node", "deno", "ruby", "perl",
 		"java", "rustc", "gcc", "clang", "cmake", "ninja", "ps", "df", "free", "uname", "id", "diff", "tar", "unzip", "zip",
@@ -212,7 +213,7 @@ func programFamily(p string, args []string) (string, bool) {
 	}
 	if len(args) > 0 && slices.Contains(strings.Fields(verbs), args[0]) {
 		label := p + " " + args[0]
-		return label, KnownFamily(label) && label != "go build"
+		return label, Family([]string{p, args[0]}) == label
 	}
 	return p, (p == "git" || p == "go") && len(args) > 0 && args[0] == ""
 }
