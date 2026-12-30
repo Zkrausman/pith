@@ -21,6 +21,29 @@ The stateless PreToolUse hook inserts `<absolute-pith-path> exec --` at eligible
 
 For captured output, `pith exec` summarizes test and lint noise, groups native searches, outlines long source files and condenses Git output. It delivers native bytes unless the result including its footer saves at least 15% and 80 bytes. A terminal or `PITH_RAW=1` passes the command through directly.
 
+### Preview captured output
+
+From the repository root, try the binary built above on a public source file.
+Redirecting stdout lets Pith summarize the file even from an interactive terminal.
+Leave `PITH_RAW` unset for this check.
+
+```bash
+(
+  set -eu
+  preview=$(mktemp -d)
+  trap 'rm -rf -- "$preview"' EXIT
+  export PITH_STORAGE_PATH="$preview/store" PITH_TEE_DIR="$preview/tee"
+  ./pith exec -- cat main.go > "$preview/output"
+  wc -c main.go "$preview/output"
+  tail -n 2 "$preview/output"
+)
+```
+
+Compare the byte counts. When Pith shortens the file, the second count includes
+the recovery footer. The example removes its unredacted capture and local
+statistics when the subshell exits. Use the [evaluation guide](eval/README.md)
+for token accounting.
+
 **Recovery files contain unredacted output.** Read the path on the footer with `cat` or `sed`. The private `~/.pith/tee` ring evicts old captures at 64 files or 32 MB. `PITH_TEE_DIR` changes its location. Native SQLite aggregates use `PITH_STORAGE_PATH`, then `PITH_STORAGE`, then `~/.pith`. Reports include native counters even when legacy configuration redirects history elsewhere. See [privacy and retention](PRIVACY.md).
 
 [Measured results](BENCHMARK_RESULTS.md) include the cost of the full rewritten command. The [v4.1.0 RTK comparison](https://github.com/Zkrausman/pith/blob/v4.1.0/BENCHMARK_RESULTS.md#rtk-comparison) uses the earlier workload. The [evaluation guide](eval/README.md) separates the synthetic benchmark, subscription-based comprehension checks and private replay. Reviewing or running those checks does not install the hook.
